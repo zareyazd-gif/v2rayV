@@ -317,6 +317,9 @@ class AutoModeEngine(
 
             // ---- top up the source list from the catalog ---------------------------
             beginStage(AutoModeStage.FETCHING)
+            report("Updating your saved subscriptions…")
+            AngConfigManager.updateConfigViaSubAll()
+            if (isStopped()) return@withContext cancelled(result)
             reachedNetwork = refreshCatalog(store, proxy)
 
             // Asked before the list is checked for anything enabled, because "nothing is
@@ -346,7 +349,15 @@ class AutoModeEngine(
             // them — only the hash and the failure flag.
             fetched = fetched.mapValues { it.value.copy(text = "") }
 
-            var candidates = poolBySource.values.flatten()
+            val saved = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+                val profile = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
+                val sub = profile.subscriptionId.orEmpty()
+                if (sub == TOP_GROUP_ID || sub.startsWith(POOL_GROUP_PREFIX)) return@mapNotNull null
+                if (sub.isNotEmpty() && MmkvManager.decodeSubscription(sub)?.enabled == false) return@mapNotNull null
+                if (profile.configType == EConfigType.CUSTOM || (profile.serverPort?.toIntOrNull() ?: 0) <= 0) return@mapNotNull null
+                ServerRef(guid, profile)
+            }
+            var candidates = (saved + poolBySource.values.flatten()).distinctBy { it.guid }
             val beforeFilter = candidates.size
             candidates = applyFilters(candidates, store)
             result.candidates = candidates.size
@@ -381,7 +392,7 @@ class AutoModeEngine(
                 }
             }
 
-            val live = tcpingStage(candidates, store.iranMode)
+            val live = tcpingStage(candidates)
             result.tcpAlive = live.size
             report("${live.size} of ${candidates.size} endpoints answered.")
             if (live.isEmpty()) report("No new endpoint answered.")
@@ -391,7 +402,7 @@ class AutoModeEngine(
             // ---- real ping: the stage that actually proves a proxy works ------------
             beginStage(AutoModeStage.TUNNELING)
             val target = max(store.topCount * 2, 12)
-            val working = realPingStage(live, target, realPingTested, store.iranMode)
+            val working = realPingStage(live, realPingTested, store.iranMode)
             workingIds = working.map { it.guid }.toSet()
             result.realPingOk = working.size
             report("${working.size} servers completed a real request through the tunnel.")
@@ -422,7 +433,7 @@ class AutoModeEngine(
             result.baselineMbps = baselineMbps
             acceptThreshold = AutoModeBaseline.acceptThreshold(baselineMbps, store)
 
-            val measurements = speedTestStage(speedInput, acceptThreshold, store.iranMode)
+            val measurements = speedTestStage(speedInput)
             if (isStopped()) return@withContext cancelled(result)
             result.speedTested = measurements.size
             result.acceptedMbps =
@@ -769,7 +780,7 @@ class AutoModeEngine(
      * used to order the next stage: measured pass rate for the lowest-tcping candidates
      * was 2.1% against 7.5% for a random draw from the same pool.
      */
-    private suspend fun tcpingStage(candidates: List<ServerRef>, iranMode: Boolean): List<ServerRef> {
+    private suspend fun tcpingStage(candidates: List<ServerRef>): List<ServerRef> {
         // Which candidates get a slot is decided by protocol and country — prior evidence
         // read off the config, not a measurement — and randomised within each tier. The
         // *results* are still used only to drop the dead, never to order what follows.
@@ -789,7 +800,6 @@ class AutoModeEngine(
      */
     private suspend fun realPingStage(
         live: List<ServerRef>,
-        target: Int,
         testedIds: MutableSet<String>,
         iranMode: Boolean,
     ): List<ServerRef> {
@@ -798,11 +808,9 @@ class AutoModeEngine(
         var queue = AutoModeRanker.prioritise(live, iranMode) { it.profile }
         val working = mutableListOf<ServerRef>()
         var tested = 0
-        var round = 0
 
         while (queue.isNotEmpty() && !isStopped()
         ) {
-            round++
             val batch = queue.take(REAL_PING_BATCH)
             queue = queue.drop(batch.size)
 
@@ -902,8 +910,6 @@ class AutoModeEngine(
      */
     private suspend fun speedTestStage(
         input: List<ServerRef>,
-        acceptThreshold: Double,
-        iranMode: Boolean,
     ): List<AutoModeMeasurement> = coroutineScope {
         val measurements = mutableListOf<AutoModeMeasurement>()
 
