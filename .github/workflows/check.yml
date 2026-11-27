@@ -94,6 +94,14 @@ jobs:
         chmod 755 gradlew
         ./gradlew assembleFdroidDebug
 
+    - name: Upload installable debug APK
+      uses: actions/upload-artifact@v7
+      with:
+        name: smart-connect-debug
+        path: V2rayNG/app/build/outputs/apk/fdroid/debug/*.apk
+        if-no-files-found: error
+        retention-days: 7
+
     - name: Unit tests
       run: |
         cd ${{ github.workspace }}/V2rayNG
