@@ -218,11 +218,7 @@ class MainActivity : HelperBaseComponentActivity() {
      * press after that takes the first branch and connects immediately.
      */
     private fun connectOrFindServer() {
-        if (mainViewModel.hasReadyServer()) {
-            startV2Ray()
-        } else {
-            mainViewModel.connectViaAutoMode()
-        }
+        mainViewModel.connectViaAutoMode()
     }
 
     private fun handleLayoutTestClick() {

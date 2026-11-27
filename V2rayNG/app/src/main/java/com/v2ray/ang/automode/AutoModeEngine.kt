@@ -322,12 +322,8 @@ class AutoModeEngine(
             // Asked before the list is checked for anything enabled, because "nothing is
             // enabled" is a state the selector knows how to come back from and an early
             // return here would have made its recovery path unreachable.
-            sources = AutoModeSourceManager.selectSources()
-            if (sources.isEmpty()) {
-                result.message = "No usable subscription sources could be reached."
-                report(result.message)
-                return@withContext result
-            }
+            sources = store.sources.filter { it.enabled }.ifEmpty { AutoModeSourceManager.selectSources() }
+            if (sources.isEmpty()) report("No enabled source; checking saved servers.")
             result.sourcesUsed = sources.size
             report("Auto Mode: run #${store.runCount}, trying ${sources.size} of ${store.sources.size} sources.")
 
@@ -337,11 +333,7 @@ class AutoModeEngine(
             if (result.fetched > 0) {
                 reachedNetwork = true
             }
-            if (result.fetched == 0) {
-                result.message = "No source could be downloaded. Check the connection."
-                report(result.message)
-                return@withContext result
-            }
+            if (result.fetched == 0) report("Update unavailable; checking saved servers instead.")
             report("Downloaded ${result.fetched} of ${sources.size} sources.")
 
             if (isStopped()) return@withContext cancelled(result)
@@ -363,13 +355,7 @@ class AutoModeEngine(
                 if (candidates.size == beforeFilter) "Imported ${candidates.size} candidate servers."
                 else "Imported $beforeFilter candidates, ${candidates.size} match the filter."
             )
-            if (candidates.isEmpty()) {
-                result.message =
-                    if (store.iranMode) "No server in these sources is both Iranian and safe enough to use."
-                    else "Sources downloaded but contained no usable server."
-                report(result.message)
-                return@withContext result
-            }
+            if (candidates.isEmpty()) report("No new candidates; checking saved servers.")
 
             if (isStopped()) return@withContext cancelled(result)
 
@@ -377,7 +363,7 @@ class AutoModeEngine(
             // First projection, from the work now known to be ahead. The later stages
             // replace it with figures measured from this device and this network.
             estimateSeconds(
-                (min(candidates.size, MAX_TCPING) / 40.0)
+                (candidates.size / 40.0)
                     + (REAL_PING_BATCH * MAX_REAL_PING_ROUNDS / 12.0)
                     + (MAX_SPEED_TEST * SPEED_TEST_SECONDS)
             )
@@ -397,12 +383,8 @@ class AutoModeEngine(
 
             val live = tcpingStage(candidates, store.iranMode)
             result.tcpAlive = live.size
-            report("${live.size} of ${min(candidates.size, MAX_TCPING)} endpoints answered.")
-            if (live.isEmpty()) {
-                result.message = "No endpoint answered."
-                report(result.message)
-                return@withContext result
-            }
+            report("${live.size} of ${candidates.size} endpoints answered.")
+            if (live.isEmpty()) report("No new endpoint answered.")
 
             if (isStopped()) return@withContext cancelled(result)
 
@@ -416,8 +398,12 @@ class AutoModeEngine(
 
             // Champions from the previous run are re-tested rather than grandfathered,
             // so a server that has since died loses its slot on its own.
-            val champions = loadGroup(TOP_GROUP_ID)
-            val speedInput = mergeForSpeedTest(working, champions, store.iranMode)
+            val champions = applyFilters(loadGroup(TOP_GROUP_ID), store)
+            val championDelays = runPingBatch(champions.map { it.guid }, onlyTcp = false)
+            val liveChampions = champions.filter {
+                (championDelays[it.guid] ?: -1L) in 1..maxDelay(store.iranMode)
+            }
+            val speedInput = mergeForSpeedTest(working, liveChampions, store.iranMode, exhaustive = true)
 
             if (speedInput.isEmpty()) {
                 result.message =
@@ -437,9 +423,10 @@ class AutoModeEngine(
             acceptThreshold = AutoModeBaseline.acceptThreshold(baselineMbps, store)
 
             val measurements = speedTestStage(speedInput, acceptThreshold, store.iranMode)
+            if (isStopped()) return@withContext cancelled(result)
             result.speedTested = measurements.size
             result.acceptedMbps =
-                measurements.firstOrNull { isAcceptable(it, acceptThreshold, store.iranMode) }?.speedMbps ?: 0.0
+                measurements.filter { isAcceptable(it, acceptThreshold, store.iranMode) }.maxOfOrNull { it.speedMbps } ?: 0.0
 
             // ---- keep the best -----------------------------------------------------
             val winners = selectWinners(measurements, store)
@@ -448,7 +435,8 @@ class AutoModeEngine(
 
             bestSpeedBySource = bestSpeedPerSource(poolBySource, measurements)
 
-            publishWinners(winners)
+            val published = publishWinners(winners)
+            if (!isStopped()) published.firstOrNull()?.let(onFirstAcceptable)
             AutoModeSourceManager.adaptSourceCount(store, working.size, target)
 
             result.success = winners.isNotEmpty()
@@ -785,11 +773,7 @@ class AutoModeEngine(
         // Which candidates get a slot is decided by protocol and country — prior evidence
         // read off the config, not a measurement — and randomised within each tier. The
         // *results* are still used only to drop the dead, never to order what follows.
-        val subset = if (candidates.size > MAX_TCPING) {
-            AutoModeRanker.prioritise(candidates, iranMode) { it.profile }.take(MAX_TCPING)
-        } else {
-            candidates
-        }
+        val subset = candidates
         val delays = runPingBatch(subset.map { it.guid }, onlyTcp = true)
         return subset.filter { (delays[it.guid] ?: -1L) > 0 }
     }
@@ -816,8 +800,7 @@ class AutoModeEngine(
         var tested = 0
         var round = 0
 
-        while (queue.isNotEmpty() && tested < MAX_REAL_PING && working.size < target
-            && round < MAX_REAL_PING_ROUNDS && !isStopped()
+        while (queue.isNotEmpty() && !isStopped()
         ) {
             round++
             val batch = queue.take(REAL_PING_BATCH)
@@ -826,11 +809,8 @@ class AutoModeEngine(
             val batchStarted = System.currentTimeMillis()
             // Counted rather than read off the map, because this is called from the
             // worker's threads and the map it would otherwise size is still being filled.
-            val survivors = java.util.concurrent.atomic.AtomicInteger(working.size)
-            val delays = runPingBatch(batch.map { it.guid }, onlyTcp = false) { _, delayMillis ->
-                val enough = delayMillis in 1..maxDelay(iranMode)
-                    && survivors.incrementAndGet() >= target
-                !enough && !isStopped()
+            val delays = runPingBatch(batch.map { it.guid }, onlyTcp = false) { _, _ ->
+                !isStopped()
             }
             val batchSeconds = (System.currentTimeMillis() - batchStarted) / 1000.0
 
@@ -841,17 +821,17 @@ class AutoModeEngine(
 
             working.addAll(batch.filter { (delays[it.guid] ?: -1L) in 1..maxDelay(iranMode) })
 
-            report("  tunnel test $tested/${min(live.size, MAX_REAL_PING)} — ${working.size} working so far.")
+            report("  tunnel test $tested/${live.size} — ${working.size} working so far.")
 
             // The first thing that works goes live now rather than in a minute's time. See
             // [onFirstUsable]; the rest of the run carries on and upgrades it if it has to.
-            publishProvisional(working, delays, iranMode)
+            // Do not connect before all measurements have finished.
 
             // Now that a batch has been timed, project from that instead of the prior:
             // how many rounds are still likely, plus the speed test that follows them.
-            val roundsLeft = if (working.size >= target) 0 else max(0, MAX_REAL_PING_ROUNDS - round)
+            val roundsLeft = (queue.size + REAL_PING_BATCH - 1) / REAL_PING_BATCH
             estimateSeconds(
-                (roundsLeft * batchSeconds) + (min(working.size + target, MAX_SPEED_TEST) * SPEED_TEST_SECONDS)
+                (roundsLeft * batchSeconds) + (working.size * SPEED_TEST_SECONDS)
             )
         }
 
@@ -871,6 +851,7 @@ class AutoModeEngine(
         working: List<ServerRef>,
         champions: List<ServerRef>,
         iranMode: Boolean = false,
+        exhaustive: Boolean = false,
     ): List<ServerRef> {
         val merged = mutableListOf<ServerRef>()
         val seen = mutableSetOf<String>()
@@ -894,11 +875,11 @@ class AutoModeEngine(
             if (iranMode) champions.filter { IranMode.isSecure(it.profile) && !IranMode.labelledElsewhere(it.profile) }
             else champions
 
-        add(eligibleChampions, MAX_CHAMPIONS_RETESTED)
+        add(eligibleChampions, if (exhaustive) Int.MAX_VALUE else MAX_CHAMPIONS_RETESTED)
         // The speed test is the most expensive stage by a wide margin — a core start plus
         // a real download each — so the newcomers that get a slot are the best-scoring
         // ones rather than whichever happened to survive first.
-        add(AutoModeRanker.prioritise(working, iranMode) { it.profile }, MAX_SPEED_TEST)
+        add(AutoModeRanker.prioritise(working, iranMode) { it.profile }, if (exhaustive) Int.MAX_VALUE else MAX_SPEED_TEST)
         return merged
     }
 
@@ -925,7 +906,6 @@ class AutoModeEngine(
         iranMode: Boolean,
     ): List<AutoModeMeasurement> = coroutineScope {
         val measurements = mutableListOf<AutoModeMeasurement>()
-        var accepted = false
 
         // Cores that have been brought up but not yet measured through. Tracked so a run
         // that is stopped mid-stage cannot leave one running.
@@ -967,38 +947,11 @@ class AutoModeEngine(
                 val measurement = AutoModeSpeedTester.measure(
                     warm = warm,
                     onSample = { mbps -> onSpeedSample(mbps, false) },
-                    onThroughput = { throughput ->
-                        // Fired before the exit-country lookup, so the user is connected
-                        // while that round trip happens rather than after it. Iran mode
-                        // cannot use that shortcut: where the traffic came out is the whole
-                        // question there, and it is not known yet — so it waits the one
-                        // extra round trip and decides below.
-                        throughput.delayMillis = knownDelay
-                        if (!iranMode && !accepted && isAcceptable(throughput, acceptThreshold, false)) {
-                            accepted = true
-                            publishEarlyWinner(throughput)
-                            report(
-                                "Good enough at ${formatSpeed(throughput.speedMbps)} — connecting now, "
-                                    + "still filling the reserve."
-                            )
-                        }
-                    },
                 )
                 warmed.remove(warm)
                 measurement.delayMillis = knownDelay
                 measurements.add(measurement)
 
-                // Same early connect, one lookup later: by here the exit country is known,
-                // so an Iranian server can be handed over as soon as it proves itself
-                // rather than at the end of the run.
-                if (iranMode && !accepted && isAcceptable(measurement, acceptThreshold, true)) {
-                    accepted = true
-                    publishEarlyWinner(measurement)
-                    report(
-                        "Iranian exit found at ${formatSpeed(measurement.speedMbps)} — connecting now, "
-                            + "still filling the reserve."
-                    )
-                }
             }
         } finally {
             withContext(NonCancellable) {
@@ -1111,7 +1064,7 @@ class AutoModeEngine(
             // Throughput still decides, but in half-megabyte buckets, so that servers which
             // measured within noise of each other are separated by country and protocol
             // rather than by which one happened to catch a better second.
-            .sortedWith { a, b -> AutoModeRanker.compareWinners(a, b, store.iranMode) }
+            .sortedWith(compareByDescending<AutoModeMeasurement> { it.speedMbps }.thenBy { it.delayMillis })
 
         // No topping up from elsewhere. Handing back a foreign server because too few
         // Iranian ones were found would look like success and fail at the bank, which is

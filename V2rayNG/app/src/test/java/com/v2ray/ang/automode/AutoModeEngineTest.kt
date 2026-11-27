@@ -108,6 +108,22 @@ class AutoModeEngineTest {
     }
 
     @Test
+    fun `exhaustive speed test retains all distinct working candidates`() {
+        val working = (1..40).map { ref("new$it", server = "20.0.0.$it") }
+        val champions = (1..12).map { ref("champ$it", server = "10.0.0.$it") }
+        assertEquals(52, engine.mergeForSpeedTest(working, champions, exhaustive = true).size)
+    }
+
+    @Test
+    fun `exact measured speed wins even within the same speed bucket`() {
+        val winners = engine.selectWinners(
+            listOf(measured("fast", 1.49, 900), measured("slow", 1.1, 50)),
+            AutoModeStore(topCount = 2)
+        )
+        assertEquals(listOf("fast", "slow"), winners.map { it.guid })
+    }
+
+    @Test
     fun `custom profiles and portless entries never reach the speed test`() {
         val merged = engine.mergeForSpeedTest(
             working = listOf(

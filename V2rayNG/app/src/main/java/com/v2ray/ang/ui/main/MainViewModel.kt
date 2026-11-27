@@ -115,6 +115,8 @@ class MainViewModel(
     @Volatile
     private var provisionalGuid: String? = null
 
+    private var autoConnectAttemptGuid: String? = null
+
     private val initialPageReady = CompletableDeferred<Unit>()
 
     // ---------- Service events ----------
@@ -136,6 +138,7 @@ class MainViewModel(
             MainServiceEvent.StateRunning -> updateRunningState(true, clearTestingText = false)
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
             MainServiceEvent.StateStartSuccess -> {
+                autoConnectAttemptGuid = null
                 toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
             }
@@ -148,12 +151,24 @@ class MainViewModel(
                     toastError(R.string.toast_services_failure)
                 }
                 updateRunningState(false)
+                val failedGuid = autoConnectAttemptGuid
+                autoConnectAttemptGuid = null
+                if (failedGuid != null) {
+                    val next = dataSource.nextReserveServer(failedGuid)
+                    if (next is AutoModeReserve.Next.Server) {
+                        autoConnectAttemptGuid = next.guid
+                        dataSource.setSelectServer(next.guid)
+                        refreshSelectedGuid()
+                        dataSource.startTunnel(next.guid)
+                    }
+                }
             }
 
             MainServiceEvent.StateStopSuccess -> {
                 // The tunnel this run put up is gone, so there is nothing left for a
                 // measured server to replace.
                 provisionalGuid = null
+                autoConnectAttemptGuid = null
                 updateRunningState(false)
             }
             is MainServiceEvent.MeasureDelaySuccess -> {
@@ -257,7 +272,7 @@ class MainViewModel(
                 // started deliberately must not connect the tunnel behind their back.
                 if (pendingAutoConnect && !uiState.value.isRunning) {
                     pendingAutoConnect = false
-                    provisionalGuid = event.guid
+                    autoConnectAttemptGuid = event.guid
                     dataSource.startTunnel(event.guid)
                 }
                 refreshSelectedGuid()
