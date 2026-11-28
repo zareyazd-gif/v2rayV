@@ -16,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.v2ray.ang.R
 import com.v2ray.ang.automode.AutoModeSourceMode
 import com.v2ray.ang.ui.automode.AutoModeSourcesViewModel
@@ -66,6 +65,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel,
+    sourcesViewModel: AutoModeSourcesViewModel,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
 ) {
@@ -111,6 +111,7 @@ fun MainScreen(
             BackHandler { showServers = false }
             ServerListScreen(
                 mainViewModel = mainViewModel,
+                sourcesViewModel = sourcesViewModel,
                 onAction = onAction,
                 onNavigate = onNavigate,
                 onOpenMenu = { rootScope.launch { rootDrawerState.open() } },
@@ -145,12 +146,12 @@ private fun formatRemaining(remainingMillis: Long): String {
 @Composable
 private fun ServerListScreen(
     mainViewModel: MainViewModel,
+    sourcesViewModel: AutoModeSourcesViewModel,
     onAction: (MainAction) -> Unit,
     onNavigate: (MainDestination) -> Unit,
     onOpenMenu: () -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
-    val sourcesViewModel: AutoModeSourcesViewModel = viewModel()
     val sourceState by sourcesViewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { sourcesViewModel.refresh() }
     val groups = uiState.groups
