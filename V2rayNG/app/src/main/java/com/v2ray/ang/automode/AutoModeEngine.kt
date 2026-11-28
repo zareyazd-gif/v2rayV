@@ -316,7 +316,7 @@ class AutoModeEngine(
             beginStage(AutoModeStage.ROUTING)
             beginStage(AutoModeStage.FETCHING)
             report("Updating your saved subscriptions…")
-            AngConfigManager.updateConfigViaSubAll()
+            AngConfigManager.updateConfigViaSubAll(timeoutMillis = 5000)
             if (isStopped()) return@withContext cancelled(result)
 
             val saved = applyFilters(loadPersonalServers(), store)

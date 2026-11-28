@@ -88,7 +88,7 @@ object AutoModeHandover {
 
         val guid = MmkvManager.getSelectServer()
         LogUtil.w(AppConfig.TAG, "AutoMode: no traffic after the handover, current server is not usable here")
-        advance(context, guid)
+        SmartSwitchController.recover(context, guid, HANDOVER_REASON)
         return false
     }
 

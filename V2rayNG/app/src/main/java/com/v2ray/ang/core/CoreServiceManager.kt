@@ -14,6 +14,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.automode.AutoModeHandover
 import com.v2ray.ang.automode.AutoModeScheduler
+import com.v2ray.ang.automode.SmartSwitchController
+import com.v2ray.ang.automode.IranMode
 import com.v2ray.ang.contracts.IDialerService
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.dto.OutboundTrafficStat
@@ -45,6 +47,7 @@ object CoreServiceManager {
     private val coreController: CoreController = CoreNativeManager.newCoreController(CoreCallback())
     private val mMsgReceive = ReceiveMessageHandler()
     private var currentConfig: ProfileItem? = null
+    @Volatile private var runningGuid: String? = null
     private var processFinder: XrayProcessFinder? = null
     private var browserDialer: IDialerService? = null
     private var networkMonitor: NetworkMonitor? = null
@@ -77,6 +80,21 @@ object CoreServiceManager {
      * @return The name of the running server.
      */
     fun getRunningServerName() = currentConfig?.remarks.orEmpty()
+
+    fun getRunningServerGuid(): String? = runningGuid
+
+    /** A lightweight health check on the running core, not the physical network. */
+    fun probeActiveDelay(iranMode: Boolean): Long? {
+        if (isReloading || !isRunning()) return null
+        val urls = if (iranMode) listOf(IranMode.probeUrl()) else
+            listOf(SettingsManager.getDelayTestUrl(), SettingsManager.getDelayTestUrl(true)).distinct()
+        for (url in urls) {
+            if (isReloading || !isRunning()) return null
+            val delay = runCatching { coreController.measureDelay(url) }.getOrDefault(-1L)
+            if (delay > 0) return delay
+        }
+        return if (isReloading || !isRunning()) null else -1L
+    }
 
     /**
      * Refer to the official documentation for [registerReceiver](https://developer.android.com/reference/androidx/core/content/ContextCompat#registerReceiver(android.content.Context,android.content.BroadcastReceiver,android.content.IntentFilter,int):
@@ -175,7 +193,9 @@ object CoreServiceManager {
         if (!isReload) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
         }
+        runningGuid = guid
         NotificationManager.startSpeedNotification()
+        SmartSwitchController.startMonitoring(service)
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
     }
 
@@ -187,6 +207,8 @@ object CoreServiceManager {
     fun stopCoreLoop(): Boolean {
         val service = getService() ?: return false
 
+        SmartSwitchController.stopMonitoring()
+        runningGuid = null
         networkMonitor?.unregister()
         networkMonitor = null
         currentVpnInterface = null
@@ -280,18 +302,22 @@ object CoreServiceManager {
      *
      * @return True if the core is running again.
      */
-    private fun reloadCore(): Boolean {
+    @Synchronized
+    private fun reloadCore(nextGuid: String? = null, expectedGuid: String? = null): Boolean {
         if (isReloading) return false
         val service = getService() ?: return false
         if (!isRunning()) return false
+        if (expectedGuid != null && (runningGuid != expectedGuid || MmkvManager.getSelectServer() != expectedGuid)) return false
+        val oldGuid = runningGuid ?: MmkvManager.getSelectServer()
+        val tunFd = currentVpnInterface
 
         return try {
-            val tunFd = currentVpnInterface
 
             isReloading = true
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
             coreController.stopLoop()
+            if (nextGuid != null) MmkvManager.setSelectServer(nextGuid)
             launchCore(service, tunFd, isReload = true)
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
@@ -299,11 +325,30 @@ object CoreServiceManager {
         } catch (e: Exception) {
             val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to reload core: $message", e)
+            // A failed handover must not leave the selected profile on an unstarted core.
+            if (nextGuid != null && oldGuid != null && getService() === service) {
+                try {
+                    if (isRunning()) coreController.stopLoop()
+                    MmkvManager.setSelectServer(oldGuid)
+                    launchCore(service, tunFd, isReload = true)
+                    return false
+                } catch (rollback: Exception) {
+                    LogUtil.e(AppConfig.TAG, "StartCore-Manager: rollback failed", rollback)
+                }
+            }
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, message)
             false
         } finally {
             isReloading = false
         }
+    }
+
+    /** Candidate has already passed a fresh probe; keep the existing VPN interface.
+     * Existing transport sessions can still be interrupted by the change of outbound.
+     */
+    fun switchVerifiedServer(expectedGuid: String, nextGuid: String): Boolean {
+        if (expectedGuid == nextGuid || MmkvManager.decodeServerConfig(nextGuid) == null) return false
+        return reloadCore(nextGuid, expectedGuid)
     }
 
     /**
@@ -410,6 +455,7 @@ object CoreServiceManager {
          * @return 0 for success, any other value for failure.
          */
         override fun shutdown(): Long {
+            if (isReloading) return 0
             val serviceControl = serviceControl?.get() ?: return -1
             return try {
                 serviceControl.stopService()
