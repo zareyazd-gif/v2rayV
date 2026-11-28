@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subscription_usage_title">Subscription usage (provider)</string>
+    <string name="subscription_usage_unknown">Unknown</string>
+    <string name="subscription_usage_total">Total: %1$s</string>
+    <string name="subscription_usage_used">Used: %1$s</string>
+    <string name="subscription_usage_remaining">Remaining: %1$s</string>
+    <string name="subscription_usage_download">Download: %1$s</string>
+    <string name="subscription_usage_upload">Upload: %1$s</string>
+    <string name="subscription_usage_expiry">Expiration: %1$s</string>
+    <string name="subscription_usage_no_selection">No individual subscription selected</string>
+</resources>
