@@ -28,6 +28,7 @@ import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.AboutActivity
 import com.v2ray.ang.ui.automode.AutoModeSourcesActivity
+import com.v2ray.ang.ui.automode.AutoModeSourcesViewModel
 import com.v2ray.ang.ui.backup.BackupActivity
 import com.v2ray.ang.ui.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.checkupdate.CheckUpdateActivity
@@ -58,6 +59,13 @@ class MainActivity : HelperBaseComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels {
         MainViewModel.Factory(application, MainRepository(application as AngApplication))
+    }
+
+    private val sourcesViewModel: AutoModeSourcesViewModel by viewModels()
+
+    override fun onResume() {
+        super.onResume()
+        sourcesViewModel.refresh()
     }
 
     private val requestVpnPermission =
@@ -104,6 +112,7 @@ class MainActivity : HelperBaseComponentActivity() {
         BackHandler { moveTaskToBack(false) }
         MainScreen(
             mainViewModel = mainViewModel,
+            sourcesViewModel = sourcesViewModel,
             onAction = { action ->
                 when (action) {
                     MainAction.ToggleService -> handleFabAction()
