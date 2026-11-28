@@ -402,10 +402,23 @@ class AutoModeEngine(
 
             // A TCP-only prefilter rejects UDP-based protocols and can miss working tunnels.
             // Every personal profile gets its actual tunnel test.
-            val live = if (personalRun) candidates else tcpingStage(candidates)
-            result.tcpAlive = if (personalRun) 0 else live.size
-            if (personalRun) report("Testing ${live.size} personal tunnels directly.")
-            else report("${live.size} of ${candidates.size} endpoints answered.")
+            val tcpCandidates = if (personalRun) emptyList() else candidates.filterNot {
+                it.profile.configType == EConfigType.HYSTERIA2 || it.profile.configType == EConfigType.WIREGUARD ||
+                    it.profile.network.equals("kcp", true) || it.profile.network.equals("quic", true)
+            }
+            val tcpAlive = if (personalRun) emptyList() else tcpingStage(tcpCandidates)
+            val tcpIds = tcpCandidates.map { it.guid }.toHashSet()
+            // UDP tunnels cannot be judged by a TCP handshake. A small direct-tunnel
+            // fallback also protects against networks that drop our preliminary TCP probes.
+            val udp = if (personalRun) emptyList() else candidates.filter { it.guid !in tcpIds }
+            val live = if (personalRun) candidates else {
+                val reachable = tcpAlive + udp
+                if (reachable.isNotEmpty()) reachable else
+                    AutoModeRanker.prioritise(candidates, store.iranMode) { it.profile }.take(REAL_PING_BATCH)
+            }
+            result.tcpAlive = tcpAlive.size
+            if (personalRun) report("در حال آزمایش مستقیم ${live.size} تونل شخصی.")
+            else report("${tcpAlive.size} پاسخ TCP؛ ${live.size} سرور برای آزمون واقعی تونل.")
 
             if (isStopped()) return@withContext cancelled(result)
 
@@ -520,7 +533,11 @@ class AutoModeEngine(
                         "Public lists rarely carry Iranian exits — add a subscription that does, " +
                         "or an Iranian server of your own, under Edit links."
 
-                winners.isEmpty() -> "No tested server could carry a usable connection. Check your server or delay-test URL."
+                winners.isEmpty() && publicRun && result.fetched == 0 ->
+                    "دریافت منابع عمومی ناموفق بود. دسترسی شبکه به منابع عمومی برقرار نشد."
+                winners.isEmpty() && publicRun && result.candidates == 0 ->
+                    "منابع عمومی دریافت شدند، اما سرور قابل استفاده مطابق فیلترهای انتخابی یافت نشد."
+                winners.isEmpty() -> "هیچ سروری آزمون واقعی اتصال را با موفقیت نگذرانده است."
                 winners.first().speedMbps <= 0.0 && !store.iranMode ->
                     "${winners.size} servers passed the tunnel test; speed unavailable, best ping ${winners.first().delayMillis}ms."
 
