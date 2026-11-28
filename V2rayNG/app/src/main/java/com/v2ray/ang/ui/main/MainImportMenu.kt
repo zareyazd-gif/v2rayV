@@ -2,6 +2,10 @@ package com.v2ray.ang.ui.main
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import com.v2ray.ang.ui.compose.EditableMenuLayout
+import com.v2ray.ang.ui.compose.LayoutEntry
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -59,18 +63,22 @@ internal fun serverMenuActions(
 }
 
 @Composable
-fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
-    items = ImportMenuAction.entries,
-    labelRes = { it.labelRes },
-    onSelected = { onAction(it.action) }
-)
+fun ImportMenuContent(onAction: (MainAction) -> Unit) {
+    EditableMenuLayout("import_menu_layout_v1", ImportMenuAction.entries.map { item ->
+        LayoutEntry(item.name, item.labelRes) {
+            DropdownMenuItem(text = { Text(stringResource(item.labelRes)) }, onClick = { onAction(item.action) })
+        }
+    })
+}
 
 @Composable
-fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuItems(
-    items = MainMoreMenuAction.entries,
-    labelRes = { it.labelRes },
-    onSelected = onSelected
-)
+fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) {
+    EditableMenuLayout("more_menu_layout_v1", MainMoreMenuAction.entries.map { item ->
+        LayoutEntry(item.name, item.labelRes) {
+            DropdownMenuItem(text = { Text(stringResource(item.labelRes)) }, onClick = { onSelected(item) })
+        }
+    })
+}
 
 @Composable
 fun ShareMethodDialog(
