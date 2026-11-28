@@ -14,6 +14,7 @@ import android.os.StrictMode
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
+import com.v2ray.ang.automode.SplitTunnelPolicy
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.contracts.Tun2SocksControl
 import com.v2ray.ang.core.CoreServiceManager
@@ -165,7 +166,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         configureNetworkSettings(builder)
 
         // Configure app-specific settings (session name and per-app proxy)
-        configurePerAppProxy(builder)
+        if (!configurePerAppProxy(builder)) return false
 
         // Close the old interface since the parameters have been changed
         try {
@@ -254,27 +255,39 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
     }
 
-    /**
-     * Routes the whole device through the tunnel, with one exception: this app.
-     *
-     * Split tunnelling was removed deliberately. Choosing which apps to route is a
-     * decision most users get wrong in the direction that hurts — the app left out is the
-     * one that leaks — and offering the picker cost a `QUERY_ALL_PACKAGES` declaration,
-     * which is exactly the kind of sensitive permission Play Protect scans sideloaded APKs
-     * for. Everything goes through the tunnel now.
-     *
-     * Excluding this app itself is not a choice but a requirement. Its own sockets are how
-     * the tunnel reaches the server, and routing those back into the tunnel would be a
-     * loop. It also happens to be what lets Auto Mode measure the user's real line speed
-     * while connected, which the acceptance threshold depends on.
-     *
-     * @param builder The VPN Builder to configure.
-     */
-    private fun configurePerAppProxy(builder: Builder) {
-        try {
-            builder.addDisallowedApplication(BuildConfig.APPLICATION_ID)
-        } catch (e: PackageManager.NameNotFoundException) {
-            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to exclude self from the tunnel", e)
+    /** Configure one mutually exclusive Android VPN app policy. */
+    private fun configurePerAppProxy(builder: Builder): Boolean {
+        val policy = SplitTunnelPolicy.decode(MmkvManager.decodeSettingsString(SplitTunnelPolicy.KEY))
+            ?: return false
+        val selected = policy.active.filter { it != BuildConfig.APPLICATION_ID }
+        return try {
+            if (policy.mode == SplitTunnelPolicy.Mode.INCLUDE) {
+                var added = 0
+                for (pkg in selected) {
+                    try {
+                        builder.addAllowedApplication(pkg)
+                        added++
+                    } catch (_: PackageManager.NameNotFoundException) {
+                        // Removed packages must never cause a fall back to all applications.
+                    }
+                }
+                added > 0
+            } else {
+                builder.addDisallowedApplication(BuildConfig.APPLICATION_ID)
+                if (policy.mode == SplitTunnelPolicy.Mode.EXCLUDE) {
+                    for (pkg in selected) {
+                        try {
+                            builder.addDisallowedApplication(pkg)
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            // A removed app has no current traffic to exclude.
+                        }
+                    }
+                }
+                true
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: app routing configuration failed", e)
+            false
         }
     }
 
