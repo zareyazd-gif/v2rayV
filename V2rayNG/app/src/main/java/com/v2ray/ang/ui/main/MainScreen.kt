@@ -1,6 +1,15 @@
 package com.v2ray.ang.ui.main
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.v2ray.ang.R
+import com.v2ray.ang.automode.AutoModeSourceMode
+import com.v2ray.ang.ui.automode.AutoModeSourcesViewModel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -131,6 +140,9 @@ private fun ServerListScreen(
     onOpenMenu: () -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val sourcesViewModel: AutoModeSourcesViewModel = viewModel()
+    val sourceState by sourcesViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { sourcesViewModel.refresh() }
     val groups = uiState.groups
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
@@ -278,6 +290,7 @@ private fun ServerListScreen(
         Scaffold(
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             topBar = {
+                Column {
                 MainTopBar(
                     isLoading = isLoading,
                     showSearch = showSearch,
@@ -309,6 +322,22 @@ private fun ServerListScreen(
                         }
                     }
                 )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        AutoModeSourceMode.PERSONAL to R.string.automode_source_personal,
+                        AutoModeSourceMode.PUBLIC to R.string.automode_source_public,
+                    ).forEach { (mode, label) ->
+                        FilterChip(
+                            selected = sourceState.sourceMode == mode,
+                            onClick = { sourcesViewModel.setSourceMode(mode) },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
+                }
+                }
             },
             bottomBar = {
                 MainBottomBar(
