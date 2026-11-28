@@ -5,6 +5,15 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.compose.MenuLayoutOrder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,9 +128,7 @@ fun MainDrawerContent(
             }
 
             DrawerSection(stringResource(R.string.drawer_section_configure))
-            configItems.forEach { item ->
-                DrawerRow(item.iconRes, stringResource(item.labelRes)) { onNavigate(item) }
-            }
+            OrderedDrawerGroup("drawer_config_layout_v1", configItems, onNavigate)
 
             DrawerSection(stringResource(R.string.drawer_section_app))
             // Not a MainDestination either: it opens the system share sheet rather than a
@@ -135,8 +142,74 @@ fun MainDrawerContent(
             DrawerRow(R.drawable.ic_settings_24dp, stringResource(R.string.drawer_battery)) {
                 onKeepAlive()
             }
-            aboutItems.forEach { item ->
+            OrderedDrawerGroup("drawer_about_layout_v1", aboutItems, onNavigate)
+        }
+    }
+}
+
+/** Only reorders the presentation; fixed connectivity and safety controls stay in place. */
+@Composable
+private fun OrderedDrawerGroup(
+    storageKey: String,
+    defaults: List<MainDestination>,
+    onNavigate: (MainDestination) -> Unit,
+) {
+    val ids = defaults.map { it.name }
+    var order by remember(storageKey) {
+        mutableStateOf(MenuLayoutOrder.resolve(ids, MmkvManager.decodeSettingsString(storageKey)))
+    }
+    var editing by remember(storageKey) { mutableStateOf(false) }
+    var saveError by remember(storageKey) { mutableStateOf(false) }
+    fun save(next: List<String>) {
+        if (MmkvManager.encodeSettings(storageKey, MenuLayoutOrder.encode(next))) {
+            order = next
+            saveError = false
+        } else saveError = true
+    }
+    fun move(id: String, delta: Int) = save(MenuLayoutOrder.move(order, id, delta))
+    TextButton(onClick = { editing = !editing }) {
+        Text(stringResource(if (editing) R.string.menu_layout_done else R.string.menu_layout_title), color = Securo.TextPrimary)
+    }
+    if (editing) {
+        Text(stringResource(R.string.menu_layout_drag), color = Securo.TextSecondary, modifier = Modifier.padding(horizontal = 16.dp))
+        TextButton(onClick = { save(ids) }) {
+            Text(stringResource(R.string.menu_layout_reset), color = Securo.TextPrimary)
+        }
+    }
+    if (saveError) Text(stringResource(R.string.menu_layout_save_error), color = Securo.TextPrimary)
+    for (id in order) {
+        val item = defaults.firstOrNull { it.name == id } ?: continue
+        androidx.compose.runtime.key(id) {
+            if (!editing) {
                 DrawerRow(item.iconRes, stringResource(item.labelRes)) { onNavigate(item) }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "↕ " + stringResource(item.labelRes),
+                        color = Securo.TextPrimary,
+                        modifier = Modifier.weight(1f)
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp)
+                            .pointerInput(id) {
+                                var amount = 0f
+                                val step = 48.dp.toPx()
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { amount = 0f },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        amount += dragAmount.y
+                                        if (amount >= step) { move(id, 1); amount = 0f }
+                                        else if (amount <= -step) { move(id, -1); amount = 0f }
+                                    },
+                                )
+                            },
+                    )
+                    TextButton(onClick = { move(id, -1) }, enabled = order.firstOrNull() != id) {
+                        Text("↑", color = Securo.TextPrimary)
+                    }
+                    TextButton(onClick = { move(id, 1) }, enabled = order.lastOrNull() != id) {
+                        Text("↓", color = Securo.TextPrimary)
+                    }
+                }
             }
         }
     }
