@@ -29,6 +29,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.v2ray.ang.ui.compose.MenuLayoutOrder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -76,31 +83,64 @@ fun GroupPagerPage(
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    layoutRevision: Int = 0,
 ) {
     val serverFlow = remember(groupId) {
         mainViewModel.serversForGroup(groupId)
     }
     val servers by serverFlow.collectAsStateWithLifecycle()
+    val key = MenuLayoutOrder.serverKey(groupId)
+    var savedOrder by remember(key, layoutRevision) { mutableStateOf(MmkvManager.decodeSettingsString(key)) }
+    var editing by remember(groupId) { mutableStateOf(false) }
+    var failed by remember(groupId) { mutableStateOf(false) }
+    val byId = servers.associateBy { it.guid }
+    val ids = MenuLayoutOrder.resolve(servers.map { it.guid }, savedOrder)
+    val displayed = ids.mapNotNull { byId[it] }
     val canReorder = groupId.isNotEmpty() && searchQuery.isEmpty()
-    ServerListPage(
-        servers = servers,
-        selectedGuid = selectedGuid,
-        canReorder = canReorder,
-        doubleColumnDisplay = doubleColumnDisplay,
-        subscriptionId = groupId,
-        confirmRemove = confirmRemove,
-        groupId = groupId,
-        lazyListStates = lazyListStates,
-        lazyGridStates = lazyGridStates,
-        onSelectServer = onSelectServer,
-        onEditServer = onEditServer,
-        onShareServer = onShareServer,
-        onMoreServer = onMoreServer,
-        onRemoveServer = onRemoveServer,
-        onMoveServer = { fromIndex, toIndex -> mainViewModel.moveServer(groupId, fromIndex, toIndex) },
-        contentPadding = contentPadding
-    )
+    fun save(order: String) {
+        if (MmkvManager.encodeSettings(key, order)) {
+            savedOrder = order
+            failed = false
+        } else failed = true
+    }
+    Column(Modifier.fillMaxSize()) {
+        if (canReorder) {
+            Row {
+                TextButton(onClick = { editing = !editing }) {
+                    Text(stringResource(if (editing) R.string.menu_layout_done else R.string.menu_layout_title))
+                }
+                if (editing) TextButton(onClick = { save("") }) {
+                    Text(stringResource(R.string.menu_layout_reset))
+                }
+            }
+        }
+        if (failed) Text(stringResource(R.string.menu_layout_save_error))
+        ServerListPage(
+            servers = displayed,
+            selectedGuid = selectedGuid,
+            canReorder = canReorder,
+            editing = editing && canReorder,
+            doubleColumnDisplay = doubleColumnDisplay,
+            subscriptionId = groupId,
+            confirmRemove = confirmRemove,
+            groupId = groupId,
+            lazyListStates = lazyListStates,
+            lazyGridStates = lazyGridStates,
+            onSelectServer = onSelectServer,
+            onEditServer = onEditServer,
+            onShareServer = onShareServer,
+            onMoreServer = onMoreServer,
+            onRemoveServer = onRemoveServer,
+            onMoveServer = { fromIndex, toIndex ->
+                if (canReorder) {
+                    val current = MenuLayoutOrder.resolve(servers.map { it.guid }, savedOrder)
+                    save(MenuLayoutOrder.encode(MenuLayoutOrder.moveTo(current, fromIndex, toIndex)))
+                }
+            },
+            contentPadding = contentPadding
+        )
+    }
 }
 
 @Composable
@@ -108,6 +148,7 @@ private fun ServerListPage(
     servers: List<ServersCache>,
     selectedGuid: String?,
     canReorder: Boolean,
+    editing: Boolean,
     doubleColumnDisplay: Boolean,
     subscriptionId: String,
     confirmRemove: Boolean,
@@ -140,7 +181,7 @@ private fun ServerListPage(
                 .verticalScrollbar(gridState),
             contentPadding = contentPadding
         ) {
-            itemsIndexed(items = servers, key = { _, item -> item.guid }) { _, serverCache ->
+            itemsIndexed(items = servers, key = { _, item -> item.guid }) { index, serverCache ->
                 val content: @Composable () -> Unit = {
                     ServerItemColumn(
                         serverCache = serverCache,
@@ -162,7 +203,12 @@ private fun ServerListPage(
                         ReorderableGridItem(
                             scope = this,
                             isDragging = isDragging
-                        ) { content() }
+                        ) {
+                            Column {
+                                content()
+                                if (editing) ServerOrderArrows(index, servers.size, onMoveServer)
+                            }
+                        }
                     }
                 } else {
                     content()
@@ -186,7 +232,7 @@ private fun ServerListPage(
                 .verticalScrollbar(listState),
             contentPadding = contentPadding
         ) {
-            itemsIndexed(items = servers, key = { _, item -> item.guid }) { _, serverCache ->
+            itemsIndexed(items = servers, key = { _, item -> item.guid }) { index, serverCache ->
                 if (canReorder && reorderableState != null) {
                     ReorderableItem(
                         reorderableState,
@@ -206,6 +252,7 @@ private fun ServerListPage(
                                 onMoreServer = onMoreServer,
                                 onRemoveServer = onRemoveServer
                             )
+                            if (editing) ServerOrderArrows(index, servers.size, onMoveServer)
                         }
                         ItemDivider()
                     }
@@ -224,6 +271,18 @@ private fun ServerListPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ServerOrderArrows(index: Int, count: Int, onMove: (Int, Int) -> Unit) {
+    val up = stringResource(R.string.menu_layout_up)
+    val down = stringResource(R.string.menu_layout_down)
+    Row {
+        TextButton(onClick = { onMove(index, index - 1) }, enabled = index > 0,
+            modifier = Modifier.semantics { contentDescription = up }) { Text("↑") }
+        TextButton(onClick = { onMove(index, index + 1) }, enabled = index + 1 < count,
+            modifier = Modifier.semantics { contentDescription = down }) { Text("↓") }
     }
 }
 
