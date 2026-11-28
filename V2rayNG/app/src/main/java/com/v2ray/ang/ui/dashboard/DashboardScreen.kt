@@ -277,10 +277,17 @@ private fun StatusCard(state: DashboardState, working: Boolean, onTogglePower: (
                     color = Securo.TextPrimary,
                 )
 
+                if (state.connected && state.serverName.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = state.serverName,
+                        style = Securo.Unit,
+                        color = Securo.TextPrimary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
-                // The exit address, not the server's name — the name is already in the
-                // bar above, and repeating it here would waste the one line that says
-                // where the traffic actually comes out.
                 Text(
                     text = state.ipAddress ?: stringResource(R.string.dashboard_no_address),
                     style = Securo.Unit,

@@ -897,6 +897,7 @@ class MainViewModel(
                         lineMbps = info.lineMbps,
                         vpnMbps = info.vpnMbps,
                         serverCountry = info.country,
+                        serverName = info.remarks,
                         reservePosition = info.reservePosition,
                         reserveTotal = info.reserveTotal,
                     )
@@ -1130,6 +1131,8 @@ class MainViewModel(
                     DashboardState(
                         lineMbps = state.dashboard.lineMbps,
                         vpnMbps = state.dashboard.vpnMbps,
+                        serverName = state.dashboard.serverName,
+                        serverCountry = state.dashboard.serverCountry,
                         notice = state.dashboard.notice,
                     )
                 }

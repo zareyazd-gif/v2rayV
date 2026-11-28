@@ -62,6 +62,7 @@ data class DashboardState(
     /** Where the selected server sits in the reserve, 1-based, and how many there are. */
     val reservePosition: Int = 0,
     val reserveTotal: Int = 0,
+    val serverName: String = "",
 ) {
     /** Peak seen this session, which is what the meters are scaled against. */
     val peakDown: Long get() = downSamples.maxOrNull() ?: 0L

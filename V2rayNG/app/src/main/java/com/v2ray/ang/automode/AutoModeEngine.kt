@@ -379,9 +379,9 @@ class AutoModeEngine(
             // A TCP-only prefilter rejects UDP-based protocols and can miss working tunnels.
             // Every personal profile gets its actual tunnel test.
             val live = if (personalRun) candidates else tcpingStage(candidates)
-            result.tcpAlive = live.size
-            report("${live.size} of ${candidates.size} endpoints answered.")
-            if (live.isEmpty()) report("No new endpoint answered.")
+            result.tcpAlive = if (personalRun) 0 else live.size
+            if (personalRun) report("Testing ${live.size} personal tunnels directly.")
+            else report("${live.size} of ${candidates.size} endpoints answered.")
 
             if (isStopped()) return@withContext cancelled(result)
 
@@ -444,7 +444,7 @@ class AutoModeEngine(
 
             bestSpeedBySource = bestSpeedPerSource(poolBySource, measurements)
 
-            val published = publishWinners(winners)
+            val published = publishWinners(winners, keepPersonalNames = personalRun)
             if (!isStopped()) published.firstOrNull()?.let(onFirstAcceptable)
             if (!personalRun) AutoModeSourceManager.adaptSourceCount(store, working.size, target)
 
@@ -1114,6 +1114,7 @@ class AutoModeEngine(
     private fun publishWinners(
         winners: List<AutoModeMeasurement>,
         replaceGroup: Boolean = true,
+        keepPersonalNames: Boolean = false,
     ): List<String> {
         if (winners.isEmpty()) {
             return emptyList()
@@ -1135,7 +1136,9 @@ class AutoModeEngine(
             val country = winner.exitCountry ?: CountryHint.fromRemark(winner.profile.remarks)
             val profile = winner.profile.copy(
                 subscriptionId = TOP_GROUP_ID,
-                remarks = label(index, winner, country),
+                remarks = if (keepPersonalNames && winner.profile.remarks.isNotBlank())
+                    "${winner.profile.remarks.take(60)} · ${label(index, winner, country)}"
+                else label(index, winner, country),
             )
 
             // Three ways a guid can be settled, in order of precedence:
