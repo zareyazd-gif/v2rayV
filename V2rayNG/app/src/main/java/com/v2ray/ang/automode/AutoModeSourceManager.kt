@@ -18,6 +18,7 @@ object AutoModeSourceManager {
 
     private const val ID_AUTO_MODE = "AUTO_MODE"
     private const val KEY_STORE = "STORE"
+    private const val KEY_SOURCE_MODE = "SOURCE_MODE"
 
     /** Evidence older than a few runs should not decide today's picks. */
     private const val DECAY_FACTOR = 0.92
@@ -69,6 +70,12 @@ object AutoModeSourceManager {
         }
     }
 
+    fun sourceMode(): AutoModeSourceMode = AutoModeSourceMode.fromStored(storage.decodeString(KEY_SOURCE_MODE))
+
+    fun setSourceMode(mode: AutoModeSourceMode) {
+        storage.encode(KEY_SOURCE_MODE, mode.name)
+    }
+
     private fun load(): AutoModeStore {
         try {
             val json = storage.decodeString(KEY_STORE)
@@ -79,6 +86,15 @@ object AutoModeSourceManager {
                     // a field, and every caller below assumes they are present.
                     @Suppress("SENSELESS_COMPARISON")
                     if (store.sources == null) store.sources = mutableListOf()
+                    @Suppress("SENSELESS_COMPARISON")
+                    if (store.personalSources == null) store.personalSources = mutableListOf()
+                    if (!store.sourceListsMigrated) {
+                        if (store.manualSourcesOnly) {
+                            store.personalSources = store.sources
+                            store.sources = mutableListOf()
+                        }
+                        store.sourceListsMigrated = true
+                    }
                     @Suppress("SENSELESS_COMPARISON")
                     if (store.protocolFilter == null) store.protocolFilter = mutableListOf()
                     @Suppress("SENSELESS_COMPARISON")
@@ -108,7 +124,7 @@ object AutoModeSourceManager {
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "AutoMode: failed to load source store", e)
         }
-        return AutoModeStore()
+        return AutoModeStore(sourceListsMigrated = true)
     }
 
     fun save() {
@@ -173,7 +189,7 @@ object AutoModeSourceManager {
      */
     fun setUrls(urls: List<String>): Int {
         val store = getStore()
-        val existing = store.sources.associateBy { it.url }
+        val existing = store.personalSources.associateBy { it.url }
         val result = mutableListOf<AutoModeSource>()
         val seen = mutableSetOf<String>()
 
@@ -185,11 +201,13 @@ object AutoModeSourceManager {
             result.add(existing[url] ?: AutoModeSource(url = url))
         }
 
-        if (!store.manualSourcesOnly || store.sources.map { it.url }.toSet() != result.map { it.url }.toSet()) {
+        if (store.personalSources.map { it.url }.toSet() != result.map { it.url }.toSet()) {
             store.personalReserve = false
+            store.reserveSourceMode = "INVALID"
+            store.reserveEligibleGuids = mutableListOf()
         }
         store.manualSourcesOnly = true
-        store.sources = result
+        store.personalSources = result
         save()
         return result.size
     }
@@ -264,7 +282,11 @@ object AutoModeSourceManager {
 
     fun setEnabled(url: String, enabled: Boolean) {
         val store = getStore()
-        val source = store.sources.firstOrNull { it.url == url } ?: return
+        val source = (store.personalSources + store.sources).firstOrNull { it.url == url } ?: return
+        if (store.personalSources.any { it.url == url } && source.enabled != enabled) {
+            store.reserveSourceMode = "INVALID"
+            store.reserveEligibleGuids = mutableListOf()
+        }
         source.enabled = enabled
         // A hand re-enable must not be undone by the resurrection probe treating it as
         // still auto-disabled, nor be immediately auto-disabled again by a stale streak.

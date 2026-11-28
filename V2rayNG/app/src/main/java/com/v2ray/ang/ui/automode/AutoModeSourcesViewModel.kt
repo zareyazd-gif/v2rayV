@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.v2ray.ang.automode.AutoModeSource
 import com.v2ray.ang.automode.AutoModeSourceManager
+import com.v2ray.ang.automode.AutoModeSourceMode
 import com.v2ray.ang.automode.IranMode
 import com.v2ray.ang.enums.EConfigType
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,8 @@ import kotlinx.coroutines.withContext
 
 data class AutoModeSettingsState(
     val sources: List<AutoModeSource> = emptyList(),
+    val personalSources: List<AutoModeSource> = emptyList(),
+    val sourceMode: AutoModeSourceMode = AutoModeSourceMode.PERSONAL,
     val topCount: Int = 10,
     val protocolFilter: List<String> = emptyList(),
     val countryFilter: List<String> = emptyList(),
@@ -56,7 +59,9 @@ class AutoModeSourcesViewModel : ViewModel() {
         viewModelScope.launch {
             val store = withContext(Dispatchers.IO) { AutoModeSourceManager.reload() }
             _state.value = AutoModeSettingsState(
-                sources = store.sources.toList(),
+                sources = (store.personalSources + store.sources).distinctBy { it.url },
+                personalSources = store.personalSources.toList(),
+                sourceMode = AutoModeSourceManager.sourceMode(),
                 topCount = store.topCount,
                 protocolFilter = store.protocolFilter.toList(),
                 countryFilter = store.countryFilter.toList(),
@@ -81,7 +86,14 @@ class AutoModeSourcesViewModel : ViewModel() {
         }
     }
 
-    fun currentSourcesText(): String = _state.value.sources.joinToString("\n") { it.url }
+    fun currentSourcesText(): String = _state.value.personalSources.joinToString("\n") { it.url }
+
+    fun setSourceMode(mode: AutoModeSourceMode) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { AutoModeSourceManager.setSourceMode(mode) }
+            refresh()
+        }
+    }
 
     fun setSourceEnabled(url: String, enabled: Boolean) {
         viewModelScope.launch {

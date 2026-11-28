@@ -56,6 +56,17 @@ data class AutoModeSource(
  * Persisted Auto Mode state: the source list plus the tuning that adapts between runs.
  * Stored as JSON in its own MMKV store so it survives upgrades and can be exported.
  */
+enum class AutoModeSourceMode(val usePersonal: Boolean, val usePublic: Boolean) {
+    PERSONAL(true, false),
+    PUBLIC(false, true),
+    COMBINED(true, true);
+
+    companion object {
+        fun fromStored(value: String?): AutoModeSourceMode =
+            entries.firstOrNull { it.name == value } ?: PERSONAL
+    }
+}
+
 data class AutoModeStore(
     var version: Int = 1,
 
@@ -90,6 +101,10 @@ data class AutoModeStore(
     var iranMode: Boolean = false,
 
     var sources: MutableList<AutoModeSource> = mutableListOf(),
+    var personalSources: MutableList<AutoModeSource> = mutableListOf(),
+    var sourceListsMigrated: Boolean = false,
+    var reserveSourceMode: String = "",
+    var reserveEligibleGuids: MutableList<String>? = null,
 
     /** The user explicitly supplied the source list; never silently expand it. */
     var manualSourcesOnly: Boolean = false,

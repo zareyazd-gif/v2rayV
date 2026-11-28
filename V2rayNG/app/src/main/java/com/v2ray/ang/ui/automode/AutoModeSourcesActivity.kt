@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
 import com.v2ray.ang.automode.AutoModeNetwork
 import com.v2ray.ang.automode.AutoModeSource
+import com.v2ray.ang.automode.AutoModeSourceMode
 import com.v2ray.ang.automode.CountryHint
 import com.v2ray.ang.automode.IranMode
 import com.v2ray.ang.extension.toast
@@ -141,11 +142,24 @@ private fun AutoModeSourcesScreen(
 
             item {
                 SectionHeader(stringResource(R.string.automode_section_sources))
+                Text(stringResource(R.string.automode_source_mode), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        AutoModeSourceMode.PERSONAL to R.string.automode_source_personal,
+                        AutoModeSourceMode.PUBLIC to R.string.automode_source_public,
+                        AutoModeSourceMode.COMBINED to R.string.automode_source_combined,
+                    ).forEach { (mode, label) ->
+                        FilterChip(selected = state.sourceMode == mode,
+                            onClick = { viewModel.setSourceMode(mode) }, label = { Text(stringResource(label)) })
+                    }
+                }
+                Text(stringResource(R.string.automode_source_mode_hint), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(
                         R.string.automode_sources_summary,
-                        state.sources.size,
-                        state.sources.count { it.enabled },
+                        state.personalSources.size,
+                        state.personalSources.count { it.enabled },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )

@@ -252,6 +252,7 @@ class AutoModeRunService : Service() {
 
         serviceScope.launch {
             val result = try {
+                AutoModeSourceManager.reload()
                 // A notification resume can follow a pause before native shutdown finishes.
                 if (resumePaused) {
                     repeat(20) {

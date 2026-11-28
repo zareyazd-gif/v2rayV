@@ -650,4 +650,9 @@ A mirror serves the same files from somewhere else — but whoever runs it then 
     <string name="notification_paused_title">VPN paused</string>
     <string name="notification_paused_text">VPN is off. Tap Connect to resume.</string>
     <string name="notification_resume_permission">Open the app to grant VPN permission.</string>
+    <string name="automode_source_mode">Source selection</string>
+    <string name="automode_source_personal">Personal</string>
+    <string name="automode_source_public">Public</string>
+    <string name="automode_source_combined">Combined</string>
+    <string name="automode_source_mode_hint">Applies to the next connection or scan. Public servers are tested for performance, not trusted ownership.</string>
 </resources>

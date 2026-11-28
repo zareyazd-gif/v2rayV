@@ -16,9 +16,18 @@ import com.v2ray.ang.handler.MmkvManager
 object AutoModeReserve {
 
     /** Servers currently held, best first, skipping any whose profile has gone. */
-    fun servers(): List<String> =
-        MmkvManager.decodeServerList(AutoModeEngine.TOP_GROUP_ID)
-            .filter { MmkvManager.decodeServerConfig(it) != null }
+    fun reserveMatchesMode(store: AutoModeStore, mode: AutoModeSourceMode): Boolean {
+        val oldMode = if (store.personalReserve) AutoModeSourceMode.PERSONAL else AutoModeSourceMode.PUBLIC
+        return if (store.reserveSourceMode.isBlank()) oldMode == mode else store.reserveSourceMode == mode.name
+    }
+
+    fun servers(): List<String> {
+        val store = AutoModeSourceManager.getStore()
+        if (!reserveMatchesMode(store, AutoModeSourceManager.sourceMode())) return emptyList()
+        val allowed = store.reserveEligibleGuids?.toSet()
+        return MmkvManager.decodeServerList(AutoModeEngine.TOP_GROUP_ID)
+            .filter { (allowed == null || it in allowed) && MmkvManager.decodeServerConfig(it) != null }
+    }
 
     private const val LAST_GOOD_GUID = "automode_last_verified_running_guid"
 
@@ -32,6 +41,8 @@ object AutoModeReserve {
      */
     fun fastStartCandidate(store: AutoModeStore): String? {
         if (store.iranMode) return null
+        val mode = AutoModeSourceManager.sourceMode()
+        if (!reserveMatchesMode(store, mode)) return null
         val personalProfiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
             val p = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
             val sub = p.subscriptionId
@@ -42,17 +53,14 @@ object AutoModeReserve {
         val hasStandard = MmkvManager.decodeSubscriptions().any {
             it.subscription.enabled && it.subscription.url.isNotBlank()
         }
-        val personal = personalProfiles.isNotEmpty() || hasStandard || store.manualSourcesOnly
-        val manualOnly = !hasStandard && personalProfiles.isEmpty() && store.manualSourcesOnly &&
-            store.sources.isNotEmpty() && store.sources.all { it.enabled }
+        val manualOnly = store.personalSources.isNotEmpty() && store.personalSources.all { it.enabled }
         val reserve = servers()
         val ordered = listOfNotNull(MmkvManager.decodeSettingsString(LAST_GOOD_GUID), MmkvManager.getSelectServer()) + reserve
         return ordered.distinct().firstOrNull { guid ->
             if (guid !in reserve) return@firstOrNull false
             val p = MmkvManager.decodeServerConfig(guid) ?: return@firstOrNull false
-            if (personal && (!store.personalReserve ||
-                    (p.duplicateIdentity() !in personalProfiles && !manualOnly))) return@firstOrNull false
-            if (!personal && store.personalReserve) return@firstOrNull false
+            if (mode == AutoModeSourceMode.PERSONAL &&
+                p.duplicateIdentity() !in personalProfiles && !manualOnly) return@firstOrNull false
             if (store.protocolFilter.isNotEmpty() &&
                 store.protocolFilter.none { it.equals(p.configType.name, ignoreCase = true) }) return@firstOrNull false
             if (store.countryFilter.isNotEmpty() &&

@@ -609,4 +609,9 @@
     <string name="notification_paused_title">فیلترشکن: قطع موقت</string>
     <string name="notification_paused_text">VPN خاموش است؛ برای اتصال دوباره روی وصل بزنید.</string>
     <string name="notification_resume_permission">برای اجازه اتصال VPN، برنامه را باز کنید.</string>
+    <string name="automode_source_mode">انتخاب نوع منابع</string>
+    <string name="automode_source_personal">شخصی</string>
+    <string name="automode_source_public">خودکار (عمومی)</string>
+    <string name="automode_source_combined">ترکیبی</string>
+    <string name="automode_source_mode_hint">از اتصال یا بررسی بعدی اعمال می‌شود. سلامت و سرعت منابع عمومی بررسی می‌شود، اما مالکیت امن آن‌ها تضمین نمی‌شود.</string>
 </resources>
