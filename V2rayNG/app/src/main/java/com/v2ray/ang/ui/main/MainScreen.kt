@@ -432,11 +432,11 @@ private fun ServerListScreen(
 @Composable
 private fun SubscriptionUsagePanel(subscriptionId: String) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val usage by produceState<SubscriptionUsage?>(initialValue = null, subscriptionId) {
+    val reported by produceState<Pair<String, SubscriptionUsage?>?>(null, subscriptionId, expanded) {
         value = null
-        if (subscriptionId.isNotBlank()) {
+        if (expanded && subscriptionId.isNotBlank()) {
             while (true) {
-                value = withContext(Dispatchers.IO) {
+                value = subscriptionId to withContext(Dispatchers.IO) {
                     MmkvManager.decodeSubscription(subscriptionId)?.usage
                 }
                 delay(5000L)
@@ -455,7 +455,7 @@ private fun SubscriptionUsagePanel(subscriptionId: String) {
             if (subscriptionId.isBlank()) {
                 Text(stringResource(R.string.subscription_usage_no_selection))
             } else {
-                val current = usage
+                val current = reported?.takeIf { it.first == subscriptionId }?.second
                 val expiry = current?.expiresAtSeconds?.let {
                     java.text.DateFormat.getDateInstance().format(java.util.Date(it * 1000L))
                 } ?: unknown
