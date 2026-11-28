@@ -348,8 +348,25 @@ class AutoModeEngine(
                 if (isStopped()) return@withContext cancelled(result)
                 reachedNetwork = refreshCatalog(store, proxy) || reachedNetwork
                 val privateUrls = store.personalSources.map { it.url }.toSet() + personalLeafUrls
-                publicSources = AutoModeSourceManager.selectSources().filter { it.url !in privateUrls }
-                val publicFetched = fetchSources(publicSources, proxy)
+                val sampled = AutoModeSourceManager.selectSources().filter { it.url !in privateUrls }
+                val curated = store.sources.firstOrNull {
+                    it.enabled && it.url == AutoModeNetwork.DEFAULT_SOURCE_URL && it.url !in privateUrls
+                }
+                publicSources = (listOfNotNull(curated) + sampled).distinctBy { it.url }
+                var publicFetched = fetchSources(publicSources, proxy)
+                // A failed batch need not mean every public source is down. Try a small
+                // independent set once, without ever borrowing personal subscriptions.
+                if (publicFetched.values.none { !it.failed } && !isStopped()) {
+                    val tried = publicSources.map { it.url }.toHashSet()
+                    val extra = store.sources.filter {
+                        it.enabled && it.url !in tried && it.url !in privateUrls
+                    }.sortedBy { it.lastTriedMillis }.take(4)
+                    if (extra.isNotEmpty()) {
+                        report("دریافت ناموفق بود؛ در حال بررسی منابع عمومی دیگر.")
+                        publicSources = publicSources + extra
+                        publicFetched = publicFetched + fetchSources(extra, proxy)
+                    }
+                }
                 fetched = fetched + publicFetched
                 sources = sources + publicSources
                 result.sourcesUsed += publicSources.size
@@ -452,8 +469,11 @@ class AutoModeEngine(
             val speedInput = mergeForSpeedTest(working, liveChampions, store.iranMode, exhaustive = true)
 
             if (speedInput.isEmpty()) {
-                result.message =
-                    "Nothing survived the tunnel test this run. Try again — different sources are sampled each time."
+                result.message = when {
+                    publicRun && result.fetched == 0 -> "دریافت منابع عمومی ناموفق بود؛ دسترسی به منابع بررسی شود."
+                    publicRun && result.candidates == 0 -> "منابع عمومی دریافت شدند، اما سرور مطابق فیلترهای فعال یافت نشد."
+                    else -> "هیچ سروری آزمون واقعی تونل را با موفقیت نگذرانده است."
+                }
                 report(result.message)
                 return@withContext result
             }
@@ -479,7 +499,7 @@ class AutoModeEngine(
 
             // ---- keep the best -----------------------------------------------------
             val ranked = selectWinners(measurements, store)
-            val winners = if (ranked.isEmpty() && personalRun && !store.iranMode) {
+            val winners = if (ranked.isEmpty() && !store.iranMode) {
                 // The download test host may be unavailable even when a tunnel carried a
                 // fresh real-ping request. Keep that evidence, never invent a speed.
                 val fallback = selectPingFallback((working + liveChampions).map { ref ->
@@ -487,7 +507,7 @@ class AutoModeEngine(
                         delayMillis = MmkvManager.decodeServerAffiliationInfo(ref.guid)?.testDelayMillis ?: -1L,
                         carriedRequest = true)
                 }, store.topCount)
-                if (fallback.isNotEmpty()) report("Speed test unavailable; selecting by verified tunnel delay.")
+                if (fallback.isNotEmpty()) report("سنجش سرعت در دسترس نبود؛ انتخاب از میان تونل‌های تأییدشده با تأخیر واقعی.")
                 fallback
             } else ranked
             winnerIds = winners.map { it.guid }.toSet()
