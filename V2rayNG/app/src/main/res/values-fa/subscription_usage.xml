@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subscription_usage_title">حجم اشتراک (گزارش سرویس‌دهنده)</string>
+    <string name="subscription_usage_unknown">نامشخص</string>
+    <string name="subscription_usage_total">حجم کل: %1$s</string>
+    <string name="subscription_usage_used">مصرف‌شده: %1$s</string>
+    <string name="subscription_usage_remaining">باقی‌مانده: %1$s</string>
+    <string name="subscription_usage_download">دانلود: %1$s</string>
+    <string name="subscription_usage_upload">آپلود: %1$s</string>
+    <string name="subscription_usage_expiry">تاریخ انقضا: %1$s</string>
+    <string name="subscription_usage_no_selection">اشتراک مشخصی انتخاب نشده است</string>
+</resources>
