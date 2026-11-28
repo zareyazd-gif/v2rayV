@@ -98,6 +98,10 @@ object AutoModeSourceManager {
                         store.countryFilter = countries.toMutableList()
                         store.iranMode = true
                     }
+                    if (!store.smartSwitchDefaultApplied) {
+                        store.smartSwitch = true
+                        store.smartSwitchDefaultApplied = true
+                    }
                     return store
                 }
             }
@@ -273,7 +277,9 @@ object AutoModeSourceManager {
     }
 
     fun setSmartSwitch(enabled: Boolean) {
-        getStore().smartSwitch = enabled
+        val store = getStore()
+        store.smartSwitch = enabled
+        store.smartSwitchDefaultApplied = true
         save()
     }
 

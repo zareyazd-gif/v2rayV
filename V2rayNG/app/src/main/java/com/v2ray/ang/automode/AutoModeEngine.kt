@@ -366,7 +366,10 @@ class AutoModeEngine(
             beginStage(AutoModeStage.PROBING)
             // Launched here rather than awaited here: the liveness stage is the one window
             // in the run where a download does not distort anything. See the note above.
-            if (cachedBaseline == null) {
+            if (personalRun) {
+                estimateSeconds(candidates.size * 3.0 + 5.0)
+            }
+            if (cachedBaseline == null && !personalRun) {
                 pendingBaseline = async(Dispatchers.IO) {
                     AutoModeBaseline.measure(
                         context,
@@ -420,7 +423,10 @@ class AutoModeEngine(
             result.baselineMbps = baselineMbps
             acceptThreshold = AutoModeBaseline.acceptThreshold(baselineMbps, store)
 
-            val measurements = speedTestStage(speedInput)
+            val measurements = speedTestStage(
+                speedInput, quick = personalRun,
+                lookupCountry = !personalRun || store.iranMode || store.countryFilter.isNotEmpty()
+            )
             if (isStopped()) return@withContext cancelled(result)
             result.speedTested = measurements.size
             result.acceptedMbps =
@@ -910,6 +916,8 @@ class AutoModeEngine(
      */
     private suspend fun speedTestStage(
         input: List<ServerRef>,
+        quick: Boolean = false,
+        lookupCountry: Boolean = true,
     ): List<AutoModeMeasurement> = coroutineScope {
         val measurements = mutableListOf<AutoModeMeasurement>()
 
@@ -953,6 +961,8 @@ class AutoModeEngine(
                 val measurement = AutoModeSpeedTester.measure(
                     warm = warm,
                     onSample = { mbps -> onSpeedSample(mbps, false) },
+                    quick = quick,
+                    lookupCountry = lookupCountry,
                 )
                 warmed.remove(warm)
                 measurement.delayMillis = knownDelay

@@ -121,6 +121,8 @@ object AutoModeSpeedTester {
         warm: WarmCore,
         onSample: (Double) -> Unit = {},
         onThroughput: (AutoModeMeasurement) -> Unit = {},
+        quick: Boolean = false,
+        lookupCountry: Boolean = true,
     ): AutoModeMeasurement {
         val measurement = AutoModeMeasurement(guid = warm.guid, profile = warm.profile)
 
@@ -132,14 +134,14 @@ object AutoModeSpeedTester {
 
             // Shared with the baseline measurement on purpose — the two numbers are
             // divided by one another, so they have to be the same measurement.
-            measurement.speedMbps = ThroughputProbe.measure(proxy, onSample)
+            measurement.speedMbps = ThroughputProbe.measure(proxy, onSample, quick)
             measurement.carriedRequest = measurement.speedMbps > 0
             onThroughput(measurement)
 
-            if (measurement.speedMbps > 0) {
+            if (measurement.speedMbps > 0 && lookupCountry) {
                 // Only worth a round trip when the tunnel proved it carries traffic.
                 measurement.exitCountry = CountryHint.fromIpInfo(lookupIpInfo(proxy))
-            } else if (IranMode.enabled()) {
+            } else if (measurement.speedMbps <= 0.0 && IranMode.enabled()) {
                 // Zero throughput is not the same answer here as everywhere else. The
                 // probe downloads from speed.cloudflare.com, which from a server inside
                 // Iran means leaving the country over the one link that is throttled and

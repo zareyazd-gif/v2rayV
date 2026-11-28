@@ -53,11 +53,17 @@ object ThroughputProbe {
      *        stuck meter.
      * @return MB/s, or 0.0 when nothing arrived.
      */
-    fun measure(proxy: Proxy? = null, onSample: (Double) -> Unit = {}): Double {
+    fun measure(
+        proxy: Proxy? = null,
+        onSample: (Double) -> Unit = {},
+        quick: Boolean = false,
+    ): Double {
+        val durationMillis = if (quick) 2_000L else MAX_DOWNLOAD_MILLIS
+        val downloadUrl = if (quick) "https://speed.cloudflare.com/__down?bytes=2000000" else DOWNLOAD_URL
         val builder = OkHttpClient.Builder()
             .connectTimeout(FIRST_BYTE_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
             .readTimeout(FIRST_BYTE_TIMEOUT_MILLIS.toLong(), TimeUnit.MILLISECONDS)
-            .callTimeout(MAX_DOWNLOAD_MILLIS + FIRST_BYTE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            .callTimeout(durationMillis + FIRST_BYTE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
             .retryOnConnectionFailure(false)
         if (proxy != null) {
             builder.proxy(proxy)
@@ -65,7 +71,7 @@ object ThroughputProbe {
         val client = builder.build()
 
         val request = Request.Builder()
-            .url(DOWNLOAD_URL)
+            .url(downloadUrl)
             .get()
             .header("Connection", "close")
             .build()
@@ -79,7 +85,7 @@ object ThroughputProbe {
                 val buffer = ByteArray(BUFFER_SIZE)
                 var total = 0L
                 val started = System.nanoTime()
-                val deadline = started + TimeUnit.MILLISECONDS.toNanos(MAX_DOWNLOAD_MILLIS)
+                val deadline = started + TimeUnit.MILLISECONDS.toNanos(durationMillis)
 
                 val sampleNanos = TimeUnit.MILLISECONDS.toNanos(SAMPLE_INTERVAL_MILLIS)
                 var windowStart = started
@@ -87,7 +93,7 @@ object ThroughputProbe {
 
                 response.body.byteStream().use { input ->
                     while (System.nanoTime() < deadline) {
-                        val read = input.read(buffer)
+                        val read = try { input.read(buffer) } catch (_: java.io.IOException) { break }
                         if (read < 0) {
                             break
                         }

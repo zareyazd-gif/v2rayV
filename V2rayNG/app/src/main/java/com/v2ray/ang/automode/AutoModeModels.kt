@@ -212,7 +212,10 @@ data class AutoModeStore(
      * connection when it fires, which is the right trade only for someone who has decided
      * it is. See [SmartSwitch].
      */
-    var smartSwitch: Boolean = false,
+    var smartSwitch: Boolean = true,
+
+    /** One-time upgrade for existing installations; manual settings stay respected. */
+    var smartSwitchDefaultApplied: Boolean = false,
 
     /**
      * Whether the mirror ladder may be walked at all when the list host cannot be reached.
