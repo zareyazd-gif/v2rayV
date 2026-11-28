@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="split_tunnel_title">App VPN access</string>
+    <string name="split_tunnel_all">All apps</string>
+    <string name="split_tunnel_exclude">All except selected apps</string>
+    <string name="split_tunnel_include">Only selected apps</string>
+    <string name="split_tunnel_choose">Choose apps</string>
+    <string name="split_tunnel_selected">Selected: %1$d</string>
+    <string name="split_tunnel_warning">Excluded apps use their normal internet connection. Changes take effect after returning and reconnecting; the connection may briefly stop.</string>
+    <string name="split_tunnel_empty">Choose at least one valid app.</string>
+    <string name="split_tunnel_save_error">Could not save settings.</string>
+    <string name="split_tunnel_apply">Apply</string>
+    <string name="split_tunnel_visibility">Only apps visible to Android can be listed.</string>
+    <string name="split_tunnel_saved">Saved. Reconnect to apply.</string>
+    <string name="split_tunnel_invalid">Saved policy is invalid. Choose a new policy.</string>
+</resources>
