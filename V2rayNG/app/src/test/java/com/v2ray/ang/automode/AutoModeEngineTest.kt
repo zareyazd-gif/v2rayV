@@ -136,6 +136,14 @@ class AutoModeEngineTest {
     }
 
     @Test
+    fun `upgrade needs a meaningful measured improvement`() {
+        assertFalse(AutoModeReserve.isWorthUpgrade(4.0, 0.0))
+        assertFalse(AutoModeReserve.isWorthUpgrade(4.0, 4.2))
+        assertFalse(AutoModeReserve.isWorthUpgrade(4.0, 3.0))
+        assertTrue(AutoModeReserve.isWorthUpgrade(4.0, 5.0))
+    }
+
+    @Test
     fun `exact measured speed wins even within the same speed bucket`() {
         val winners = engine.selectWinners(
             listOf(measured("fast", 1.49, 900), measured("slow", 1.1, 50)),

@@ -43,6 +43,7 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun onRevoke() {
+        AutoModeRunService.cancelConnectionRun()
         LogUtil.w(AppConfig.TAG, "StartCore-VPN: Permission revoked")
         stopAllService()
     }

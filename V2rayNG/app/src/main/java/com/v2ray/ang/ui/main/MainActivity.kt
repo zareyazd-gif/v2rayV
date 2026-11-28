@@ -193,12 +193,11 @@ class MainActivity : HelperBaseComponentActivity() {
         // service anyway, and connecting mid-run would fight the run for the tunnel. The
         // cancel lived only on the Auto Mode row and in the notification, so the obvious
         // place to press to stop a scan was the one place that ignored it.
-        if (mainViewModel.uiState.value.autoMode.running) {
-            mainViewModel.onAction(MainAction.ToggleAutoMode)
-            return
-        }
         if (mainViewModel.uiState.value.isRunning) {
+            if (mainViewModel.uiState.value.autoMode.running) mainViewModel.onAction(MainAction.ToggleAutoMode)
             LauncherManager.stopService(this)
+        } else if (mainViewModel.uiState.value.autoMode.running) {
+            mainViewModel.onAction(MainAction.ToggleAutoMode)
         } else if (SettingsManager.isVpnMode()) {
             // The VPN consent dialog needs an Activity, and a run takes long enough that
             // the user may well have left by the time it finds a server — so consent is

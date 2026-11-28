@@ -5,6 +5,7 @@ import java.io.Serializable
 /** Command sent to [com.v2ray.ang.service.AutoModeRunService]. */
 data class AutoModeMessage(
     val key: Int,
+    val connectFirst: Boolean = false,
 ) : Serializable
 
 /**

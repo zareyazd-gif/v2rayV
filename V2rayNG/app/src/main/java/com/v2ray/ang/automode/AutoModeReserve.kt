@@ -20,6 +20,50 @@ object AutoModeReserve {
         MmkvManager.decodeServerList(AutoModeEngine.TOP_GROUP_ID)
             .filter { MmkvManager.decodeServerConfig(it) != null }
 
+    private const val LAST_GOOD_GUID = "automode_last_verified_running_guid"
+
+    fun rememberSuccessful(guid: String) {
+        if (MmkvManager.decodeSettingsString(LAST_GOOD_GUID) != guid)
+            MmkvManager.encodeSettings(LAST_GOOD_GUID, guid)
+    }
+
+    /** Reuse a tested reserve entry only if it still belongs to the requested sources.
+     * Iran mode requires a fresh exit-country check, so do not fast-start there.
+     */
+    fun fastStartCandidate(store: AutoModeStore): String? {
+        if (store.iranMode) return null
+        val personalProfiles = MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            val p = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
+            val sub = p.subscriptionId
+            if (sub == AutoModeEngine.TOP_GROUP_ID || sub.startsWith("automode-pool-")) return@mapNotNull null
+            if (sub.isNotEmpty() && MmkvManager.decodeSubscription(sub)?.enabled == false) return@mapNotNull null
+            p.duplicateIdentity()
+        }.toSet()
+        val hasStandard = MmkvManager.decodeSubscriptions().any {
+            it.subscription.enabled && it.subscription.url.isNotBlank()
+        }
+        val personal = personalProfiles.isNotEmpty() || hasStandard || store.manualSourcesOnly
+        val manualOnly = !hasStandard && personalProfiles.isEmpty() && store.manualSourcesOnly &&
+            store.sources.isNotEmpty() && store.sources.all { it.enabled }
+        val reserve = servers()
+        val ordered = listOfNotNull(MmkvManager.decodeSettingsString(LAST_GOOD_GUID), MmkvManager.getSelectServer()) + reserve
+        return ordered.distinct().firstOrNull { guid ->
+            if (guid !in reserve) return@firstOrNull false
+            val p = MmkvManager.decodeServerConfig(guid) ?: return@firstOrNull false
+            if (personal && (!store.personalReserve ||
+                    (p.duplicateIdentity() !in personalProfiles && !manualOnly))) return@firstOrNull false
+            if (!personal && store.personalReserve) return@firstOrNull false
+            if (store.protocolFilter.isNotEmpty() &&
+                store.protocolFilter.none { it.equals(p.configType.name, ignoreCase = true) }) return@firstOrNull false
+            if (store.countryFilter.isNotEmpty() &&
+                store.countryFilter.none { it.equals(store.countryByGuid[guid], ignoreCase = true) }) return@firstOrNull false
+            (MmkvManager.decodeServerAffiliationInfo(guid)?.testDelayMillis ?: -1L) > 0L
+        }
+    }
+
+    fun isWorthUpgrade(currentSpeed: Double, candidateSpeed: Double): Boolean =
+        candidateSpeed > 0.0 && currentSpeed >= 0.0 && candidateSpeed > currentSpeed * 1.15
+
     fun size(): Int = servers().size
 
     /**

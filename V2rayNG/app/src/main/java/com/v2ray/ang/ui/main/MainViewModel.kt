@@ -138,7 +138,9 @@ class MainViewModel(
             MainServiceEvent.StateRunning -> updateRunningState(true, clearTestingText = false)
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
             MainServiceEvent.StateStartSuccess -> {
+                pendingAutoConnect = false
                 autoConnectAttemptGuid = null
+                refreshSelectedGuid()
                 toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
             }
@@ -1015,14 +1017,14 @@ class MainViewModel(
             return
         }
         pendingAutoConnect = true
-        startAutoModeRun()
+        startAutoModeRun(connectFirst = true)
     }
 
-    private fun startAutoModeRun() {
+    private fun startAutoModeRun(connectFirst: Boolean = false) {
         viewModelScope.launch(ioDispatcher) {
             // Ping tests and a run would fight over the same cores and the same radio.
             dataSource.cancelAllPing()
-            dataSource.startAutoMode()
+            if (connectFirst) dataSource.startAutoModeForConnection() else dataSource.startAutoMode()
             _uiState.update {
                 it.copy(
                     autoMode = AutoModeProgress(

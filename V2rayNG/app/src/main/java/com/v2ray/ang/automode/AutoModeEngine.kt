@@ -94,6 +94,7 @@ class AutoModeEngine(
      * moving instead of a card that sits at zero for the length of the run.
      */
     private val onSpeedSample: (Double, Boolean) -> Unit = { _, _ -> },
+    private val onRankedWinner: ((String, Double, Double?) -> Unit)? = null,
 ) {
 
     companion object {
@@ -414,8 +415,14 @@ class AutoModeEngine(
             // Do not mix public reserve profiles into a personal-server run.
             val mayReusePersonal = personalRun && store.manualSourcesOnly && store.personalReserve &&
                 sources.isNotEmpty() && result.fetched == 0
+            val activeGuid = com.v2ray.ang.core.CoreServiceManager.getRunningServerGuid()
+            val activeProfile = activeGuid?.let { MmkvManager.decodeServerConfig(it) }
+            val activeRef = if (activeGuid != null && activeProfile != null &&
+                candidates.any { it.profile.duplicateIdentity() == activeProfile.duplicateIdentity() }) {
+                listOf(ServerRef(activeGuid, activeProfile))
+            } else emptyList()
             val champions = if (!personalRun || mayReusePersonal) applyFilters(loadGroup(TOP_GROUP_ID), store)
-                else emptyList()
+                else applyFilters(activeRef, store)
             val championDelays = runPingBatch(champions.map { it.guid }, onlyTcp = false)
             val liveChampions = champions.filter {
                 (championDelays[it.guid] ?: -1L) in 1..maxDelay(store.iranMode)
@@ -466,9 +473,18 @@ class AutoModeEngine(
 
             bestSpeedBySource = bestSpeedPerSource(poolBySource, measurements)
 
+            val runningProfile = com.v2ray.ang.core.CoreServiceManager.getRunningServerGuid()
+                ?.let { MmkvManager.decodeServerConfig(it) }
+            val currentSpeed = runningProfile?.let { p ->
+                measurements.firstOrNull { it.profile.duplicateIdentity() == p.duplicateIdentity() }?.speedMbps
+            }
             if (winners.isNotEmpty()) store.personalReserve = personalRun
             val published = publishWinners(winners, keepPersonalNames = personalRun)
-            if (!isStopped()) published.firstOrNull()?.let(onFirstAcceptable)
+            if (!isStopped()) published.firstOrNull()?.let { guid ->
+                val callback = onRankedWinner
+                if (callback != null) callback(guid, winners.first().speedMbps, currentSpeed)
+                else onFirstAcceptable(guid)
+            }
             if (!personalRun) AutoModeSourceManager.adaptSourceCount(store, working.size, target)
 
             result.success = winners.isNotEmpty()
@@ -1173,6 +1189,10 @@ class AutoModeEngine(
 
         val existing = MmkvManager.decodeServerList(TOP_GROUP_ID)
         val previous = existing.toSet()
+        val activeGuid = com.v2ray.ang.core.CoreServiceManager.getRunningServerGuid()
+        val previousByIdentity = existing.mapNotNull { guid ->
+            MmkvManager.decodeServerConfig(guid)?.duplicateIdentity()?.let { it to guid }
+        }.toMap()
         val store = AutoModeSourceManager.getStore()
         val speeds = store.speedByGuid
         val countries = store.countryByGuid
@@ -1203,6 +1223,7 @@ class AutoModeEngine(
             //    wholesale, so it is copied out under a guid of its own.
             val guid = publishedGuids[winner.guid]
                 ?: winner.guid.takeIf { previous.contains(it) }
+                ?: previousByIdentity[winner.profile.duplicateIdentity()]
                 ?: Utils.getUuid()
             publishedGuids[winner.guid] = guid
 
@@ -1219,16 +1240,17 @@ class AutoModeEngine(
             store.reserveBuiltMillis = System.currentTimeMillis()
             // Written in one go so the group is never observed half-replaced, then the
             // entries that lost their slot are dropped.
-            MmkvManager.encodeServerList(keptGuids.toMutableList(), TOP_GROUP_ID)
-            previous.filterNot { keptGuids.contains(it) }.forEach { MmkvManager.removeServer(it) }
+            val retained = (keptGuids + listOfNotNull(activeGuid?.takeIf { it in previous })).distinct().toMutableList()
+            MmkvManager.encodeServerList(retained, TOP_GROUP_ID)
+            previous.filterNot { it in retained }.forEach { MmkvManager.removeServer(it) }
             // The speeds of evicted servers would otherwise accumulate forever, and would
             // be read back for a guid that no longer names anything.
-            speeds.keys.retainAll(keptGuids.toSet())
-            countries.keys.retainAll(keptGuids.toSet())
+            speeds.keys.retainAll(retained.toSet())
+            countries.keys.retainAll(retained.toSet())
             // Liveness is pruned with the rest, and for a sharper reason than the other
             // two: a stale entry here is not merely wasted space, it is a dead server
             // counted as alive by the very test that decides whether a refresh is needed.
-            store.aliveByGuid.keys.retainAll(keptGuids.toSet())
+            store.aliveByGuid.keys.retainAll(retained.toSet())
             // A reserve that has just been rebuilt has not been pulsed. Saying otherwise
             // would let the servers this run happened to keep inherit the last pulse's
             // verdict, which was about the servers it replaced.

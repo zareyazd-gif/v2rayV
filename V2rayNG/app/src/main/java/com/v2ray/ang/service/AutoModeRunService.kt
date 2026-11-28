@@ -5,10 +5,16 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
+import android.net.VpnService
 import androidx.core.app.NotificationCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.automode.AutoModeEngine
+import com.v2ray.ang.automode.AutoModeReserve
+import com.v2ray.ang.automode.AutoModeSourceManager
+import com.v2ray.ang.automode.AutoModeSpeedTester
+import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.automode.AutoModePulse
 import com.v2ray.ang.automode.AutoModeScheduler
 import com.v2ray.ang.automode.AutoModeStage
@@ -29,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 /**
  * Hosts one Auto Mode run.
@@ -39,6 +46,19 @@ import kotlinx.coroutines.launch
  * speed-test cores all need libv2ray, and it is only loaded there.
  */
 class AutoModeRunService : Service() {
+
+    companion object {
+        @Volatile private var connectionRun: AutoModeRunService? = null
+        fun cancelConnectionRun() {
+            connectionRun?.let {
+                it.connectionCancelled = true
+                it.engine?.stop()
+            }
+        }
+    }
+
+    @Volatile private var connectionCancelled = false
+    @Volatile private var startedGuid: String? = null
 
     override fun attachBaseContext(newBase: Context?) {
         super.attachBaseContext(newBase?.let(AppLocaleManager::localizedContext))
@@ -91,6 +111,8 @@ class AutoModeRunService : Service() {
 
     override fun onDestroy() {
         LogUtil.i(AppConfig.TAG, "AutoModeRunService is being destroyed")
+        if (connectionRun === this) connectionRun = null
+        connectionCancelled = true
         engine?.stop()
         serviceJob.cancel()
         NotificationHelper.stopForeground(this)
@@ -106,7 +128,7 @@ class AutoModeRunService : Service() {
         }
 
         when (message.key) {
-            AppConfig.MSG_AUTOMODE_START -> handleStart()
+            AppConfig.MSG_AUTOMODE_START -> handleStart(message.connectFirst)
             AppConfig.MSG_AUTOMODE_REFRESH -> handleScheduledRefresh(startId)
             AppConfig.MSG_AUTOMODE_PULSE -> handlePulse(startId)
             AppConfig.MSG_AUTOMODE_CANCEL -> handleCancel()
@@ -160,7 +182,7 @@ class AutoModeRunService : Service() {
         if (engine == null && !AutoModeEngine.isRunInFlight()) stopSelf(startId)
     }
 
-    private fun handleStart() {
+    private fun handleStart(connectFirst: Boolean = false) {
         NotificationHelper.startForeground(
             this,
             NotificationChannelType.AUTO_MODE,
@@ -177,6 +199,9 @@ class AutoModeRunService : Service() {
             return
         }
 
+        connectionCancelled = false
+        startedGuid = null
+        if (connectFirst) connectionRun = this
         val runEngine = AutoModeEngine(
             context = this,
             onProgress = { text ->
@@ -204,33 +229,30 @@ class AutoModeRunService : Service() {
                     JsonUtil.toJson(AutoModeSpeedMessage(mbps, baseline))
                 )
             },
-            onFirstAcceptable = { guid ->
-                // Selecting here rather than in the UI process: the run already owns this
-                // decision, and the store is multi-process, so a UI that is not on screen
-                // does not stop the tunnel from becoming connectable.
-                MmkvManager.setSelectServer(guid)
-                // If the run already put the user on something unmeasured to end the wait,
-                // this is a replacement for it rather than a first connection, and the two
-                // mean opposite things to a tunnel that is already up.
-                val what =
-                    if (connectedProvisionally) AppConfig.MSG_AUTOMODE_UPGRADE
-                    else AppConfig.MSG_AUTOMODE_READY
-                MessageHelper.sendMsg2UI(this, what, guid)
-            },
-            onFirstUsable = { guid ->
-                connectedProvisionally = true
-                // Same path as a measured winner on purpose. Whether the tunnel actually
-                // comes up is the UI's decision either way — it only connects unprompted for
-                // a run the power button started — and routing the unmeasured server through
-                // a second mechanism would give that decision two places to be wrong.
-                MmkvManager.setSelectServer(guid)
-                MessageHelper.sendMsg2UI(this, AppConfig.MSG_AUTOMODE_READY, guid)
+            onRankedWinner = { guid, bestSpeed, currentSpeed ->
+                if (!connectionCancelled) {
+                    if (connectFirst) finishConnection(guid, bestSpeed, currentSpeed)
+                    else {
+                        if (!CoreServiceManager.isRunning()) MmkvManager.setSelectServer(guid)
+                        MessageHelper.sendMsg2UI(this, AppConfig.MSG_AUTOMODE_READY, guid)
+                    }
+                }
             }
         )
         engine = runEngine
 
         serviceScope.launch {
             val result = try {
+                if (connectFirst && !connectionCancelled && !CoreServiceManager.isRunning()) {
+                    val cached = AutoModeReserve.fastStartCandidate(AutoModeSourceManager.getStore())
+                    if (cached != null) {
+                        launchConnection(cached)
+                        // Allow the cached core to start before the refresh changes any profiles.
+                        repeat(8) {
+                            if (!connectionCancelled && !CoreServiceManager.isRunning()) delay(250)
+                        }
+                    }
+                }
                 runEngine.run()
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "AutoMode: run threw", e)
@@ -238,6 +260,7 @@ class AutoModeRunService : Service() {
             }
 
             engine = null
+            if (connectionRun === this) connectionRun = null
             val finalMessage = result?.message?.takeIf { it.isNotBlank() }
                 ?: getString(R.string.automode_failed)
             publishFinish(finalMessage)
@@ -246,8 +269,47 @@ class AutoModeRunService : Service() {
         }
     }
 
+    private fun launchConnection(guid: String) {
+        if (connectionCancelled) return
+        if (SettingsManager.isVpnMode() && VpnService.prepare(this) != null) return
+        startedGuid = guid
+        LauncherManager.startService(this, guid)
+    }
+
+    /** Only explicit power-button runs may connect or upgrade a live tunnel. */
+    private fun finishConnection(guid: String, bestSpeed: Double, measuredCurrent: Double?) {
+        if (connectionCancelled) return
+        val active = CoreServiceManager.getRunningServerGuid()
+        if (active == null || !CoreServiceManager.isRunning()) {
+            launchConnection(guid)
+            return
+        }
+        if (active != startedGuid || active == guid) return
+        val currentProfile = MmkvManager.decodeServerConfig(active)
+        val newProfile = MmkvManager.decodeServerConfig(guid) ?: return
+        if (currentProfile?.duplicateIdentity() == newProfile.duplicateIdentity()) return
+
+        val store = AutoModeSourceManager.getStore()
+        val health = CoreServiceManager.probeActiveDelay(store.iranMode)
+        if (connectionCancelled || health == null) return
+        if (health > 0) {
+            // Ping-only results are not a measured improvement over a working tunnel.
+            if (bestSpeed <= 0.0) return
+            val current = if (measuredCurrent != null && measuredCurrent > 0.0) measuredCurrent
+                else AutoModeSpeedTester.start(this, active)?.let {
+                    AutoModeSpeedTester.measure(it, quick = true, lookupCountry = false).speedMbps
+                } ?: return
+            if (!AutoModeReserve.isWorthUpgrade(current, bestSpeed)) return
+        }
+        if (!connectionCancelled && CoreServiceManager.switchVerifiedServer(active, guid)) {
+            startedGuid = guid
+            MessageHelper.sendMsg2UI(this, AppConfig.MSG_SMART_SWITCH, "Better tested server selected")
+        }
+    }
+
     private fun handleCancel() {
         LogUtil.i(AppConfig.TAG, "AutoMode: cancel requested")
+        connectionCancelled = true
         engine?.stop()
         // The engine checks its stop flag between stages, so the run winds itself down and
         // still gets to clean up its scratch groups. Killing the service here would leave

@@ -76,6 +76,7 @@ interface MainDataSource : Closeable {
     fun testCurrentServerRealPing()
 
     fun startAutoMode()
+    fun startAutoModeForConnection() = startAutoMode()
     fun cancelAutoMode()
 
     /**

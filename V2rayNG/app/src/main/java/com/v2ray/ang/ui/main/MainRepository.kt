@@ -282,6 +282,10 @@ class MainRepository(
         MessageHelper.sendMsg2AutoModeService(app, AutoModeMessage(AppConfig.MSG_AUTOMODE_START))
     }
 
+    override fun startAutoModeForConnection() {
+        MessageHelper.sendMsg2AutoModeService(app, AutoModeMessage(AppConfig.MSG_AUTOMODE_START, connectFirst = true))
+    }
+
     override fun cancelAutoMode() {
         MessageHelper.sendMsg2AutoModeService(app, AutoModeMessage(AppConfig.MSG_AUTOMODE_CANCEL))
     }

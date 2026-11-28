@@ -13,6 +13,8 @@ import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.automode.AutoModeHandover
+import com.v2ray.ang.automode.AutoModeReserve
+import com.v2ray.ang.service.AutoModeRunService
 import com.v2ray.ang.automode.AutoModeScheduler
 import com.v2ray.ang.automode.SmartSwitchController
 import com.v2ray.ang.automode.IranMode
@@ -88,10 +90,14 @@ object CoreServiceManager {
         if (isReloading || !isRunning()) return null
         val urls = if (iranMode) listOf(IranMode.probeUrl()) else
             listOf(SettingsManager.getDelayTestUrl(), SettingsManager.getDelayTestUrl(true)).distinct()
+        val testedGuid = runningGuid
         for (url in urls) {
             if (isReloading || !isRunning()) return null
             val delay = runCatching { coreController.measureDelay(url) }.getOrDefault(-1L)
-            if (delay > 0) return delay
+            if (delay > 0) {
+                if (testedGuid != null && testedGuid == runningGuid && isRunning()) AutoModeReserve.rememberSuccessful(testedGuid)
+                return delay
+            }
         }
         return if (isReloading || !isRunning()) null else -1L
     }
@@ -545,6 +551,7 @@ object CoreServiceManager {
                 }
 
                 AppConfig.MSG_STATE_STOP -> {
+                    AutoModeRunService.cancelConnectionRun()
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
                     serviceControl.stopService()
                 }
