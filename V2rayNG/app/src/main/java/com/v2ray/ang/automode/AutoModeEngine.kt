@@ -311,52 +311,36 @@ class AutoModeEngine(
 
             if (isStopped()) return@withContext cancelled(result)
 
-            // ---- find a way out, if the direct one is blocked ----------------------
+            // Refresh configured subscriptions before any probe. Personal servers must
+            // not wait for unrelated public catalogs, mirrors or proxy discovery.
             beginStage(AutoModeStage.ROUTING)
-            proxy = resolveRoute(store)
-
-            // ---- top up the source list from the catalog ---------------------------
             beginStage(AutoModeStage.FETCHING)
             report("Updating your saved subscriptions…")
             AngConfigManager.updateConfigViaSubAll()
             if (isStopped()) return@withContext cancelled(result)
-            reachedNetwork = refreshCatalog(store, proxy)
 
-            // Asked before the list is checked for anything enabled, because "nothing is
-            // enabled" is a state the selector knows how to come back from and an early
-            // return here would have made its recovery path unreachable.
-            sources = store.sources.filter { it.enabled }.ifEmpty { AutoModeSourceManager.selectSources() }
-            if (sources.isEmpty()) report("No enabled source; checking saved servers.")
-            result.sourcesUsed = sources.size
-            report("Auto Mode: run #${store.runCount}, trying ${sources.size} of ${store.sources.size} sources.")
-
-            // ---- fetch -------------------------------------------------------------
-            fetched = fetchSources(sources, proxy)
-            result.fetched = fetched.count { !it.value.failed }
-            if (result.fetched > 0) {
-                reachedNetwork = true
+            val saved = applyFilters(loadPersonalServers(), store)
+            val personalRun = saved.isNotEmpty()
+            if (personalRun) {
+                report("Using your ${saved.size} saved servers; skipping public catalog.")
+            } else {
+                proxy = resolveRoute(store)
+                if (isStopped()) return@withContext cancelled(result)
+                reachedNetwork = refreshCatalog(store, proxy)
+                // Keep the upstream adaptive source budget for the public catalog.
+                sources = AutoModeSourceManager.selectSources()
+                result.sourcesUsed = sources.size
+                report("Downloading ${sources.size} public sources.")
+                fetched = fetchSources(sources, proxy)
+                result.fetched = fetched.count { !it.value.failed }
+                reachedNetwork = reachedNetwork || result.fetched > 0
+                report("Downloaded ${result.fetched} of ${sources.size} sources.")
             }
-            if (result.fetched == 0) report("Update unavailable; checking saved servers instead.")
-            report("Downloaded ${result.fetched} of ${sources.size} sources.")
 
             if (isStopped()) return@withContext cancelled(result)
-
-            // ---- import candidates -------------------------------------------------
             beginStage(AutoModeStage.IMPORTING)
             poolBySource = importCandidates(sources, fetched)
-
-            // The downloaded bodies are megabytes each and nothing after this point reads
-            // them — only the hash and the failure flag.
             fetched = fetched.mapValues { it.value.copy(text = "") }
-
-            val saved = MmkvManager.decodeAllServerList().mapNotNull { guid ->
-                val profile = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
-                val sub = profile.subscriptionId.orEmpty()
-                if (sub == TOP_GROUP_ID || sub.startsWith(POOL_GROUP_PREFIX)) return@mapNotNull null
-                if (sub.isNotEmpty() && MmkvManager.decodeSubscription(sub)?.enabled == false) return@mapNotNull null
-                if (profile.configType == EConfigType.CUSTOM || (profile.serverPort?.toIntOrNull() ?: 0) <= 0) return@mapNotNull null
-                ServerRef(guid, profile)
-            }
             var candidates = (saved + poolBySource.values.flatten()).distinctBy { it.guid }
             val beforeFilter = candidates.size
             candidates = applyFilters(candidates, store)
@@ -392,7 +376,9 @@ class AutoModeEngine(
                 }
             }
 
-            val live = tcpingStage(candidates)
+            // A TCP-only prefilter rejects UDP-based protocols and can miss working tunnels.
+            // Every personal profile gets its actual tunnel test.
+            val live = if (personalRun) candidates else tcpingStage(candidates)
             result.tcpAlive = live.size
             report("${live.size} of ${candidates.size} endpoints answered.")
             if (live.isEmpty()) report("No new endpoint answered.")
@@ -409,7 +395,8 @@ class AutoModeEngine(
 
             // Champions from the previous run are re-tested rather than grandfathered,
             // so a server that has since died loses its slot on its own.
-            val champions = applyFilters(loadGroup(TOP_GROUP_ID), store)
+            // Do not mix public reserve profiles into a personal-server run.
+            val champions = if (personalRun) emptyList() else applyFilters(loadGroup(TOP_GROUP_ID), store)
             val championDelays = runPingBatch(champions.map { it.guid }, onlyTcp = false)
             val liveChampions = champions.filter {
                 (championDelays[it.guid] ?: -1L) in 1..maxDelay(store.iranMode)
@@ -440,7 +427,18 @@ class AutoModeEngine(
                 measurements.filter { isAcceptable(it, acceptThreshold, store.iranMode) }.maxOfOrNull { it.speedMbps } ?: 0.0
 
             // ---- keep the best -----------------------------------------------------
-            val winners = selectWinners(measurements, store)
+            val ranked = selectWinners(measurements, store)
+            val winners = if (ranked.isEmpty() && personalRun && !store.iranMode) {
+                // The download test host may be unavailable even when a tunnel carried a
+                // fresh real-ping request. Keep that evidence, never invent a speed.
+                val fallback = selectPingFallback(working.map { ref ->
+                    AutoModeMeasurement(guid = ref.guid, profile = ref.profile,
+                        delayMillis = MmkvManager.decodeServerAffiliationInfo(ref.guid)?.testDelayMillis ?: -1L,
+                        carriedRequest = true)
+                }, store.topCount)
+                if (fallback.isNotEmpty()) report("Speed test unavailable; selecting by verified tunnel delay.")
+                fallback
+            } else ranked
             winnerIds = winners.map { it.guid }.toSet()
             result.topCount = winners.size
 
@@ -448,7 +446,7 @@ class AutoModeEngine(
 
             val published = publishWinners(winners)
             if (!isStopped()) published.firstOrNull()?.let(onFirstAcceptable)
-            AutoModeSourceManager.adaptSourceCount(store, working.size, target)
+            if (!personalRun) AutoModeSourceManager.adaptSourceCount(store, working.size, target)
 
             result.success = winners.isNotEmpty()
             result.message = when {
@@ -470,7 +468,9 @@ class AutoModeEngine(
                         "Public lists rarely carry Iranian exits — add a subscription that does, " +
                         "or an Iranian server of your own, under Edit links."
 
-                winners.isEmpty() -> "Auto Mode found no server fast enough to keep."
+                winners.isEmpty() -> "No tested server could carry a usable connection. Check your server or delay-test URL."
+                winners.first().speedMbps <= 0.0 && !store.iranMode ->
+                    "${winners.size} servers passed the tunnel test; speed unavailable, best ping ${winners.first().delayMillis}ms."
 
                 store.iranMode ->
                     "${winners.size} Iranian ${if (winners.size == 1) "server" else "servers"} ready — " +
@@ -1309,6 +1309,20 @@ class AutoModeEngine(
             )
         )
     }
+
+    private fun loadPersonalServers(): List<ServerRef> =
+        MmkvManager.decodeAllServerList().mapNotNull { guid ->
+            val profile = MmkvManager.decodeServerConfig(guid) ?: return@mapNotNull null
+            val sub = profile.subscriptionId.orEmpty()
+            if (sub == TOP_GROUP_ID || sub.startsWith(POOL_GROUP_PREFIX)) return@mapNotNull null
+            if (sub.isNotEmpty() && MmkvManager.decodeSubscription(sub)?.enabled == false) return@mapNotNull null
+            if (profile.configType == EConfigType.CUSTOM || (profile.serverPort?.toIntOrNull() ?: 0) <= 0) return@mapNotNull null
+            ServerRef(guid, profile)
+        }
+
+    fun selectPingFallback(verified: List<AutoModeMeasurement>, limit: Int): List<AutoModeMeasurement> =
+        verified.filter { it.carriedRequest && it.delayMillis in 1..MAX_ACCEPTABLE_DELAY }
+            .sortedBy { it.delayMillis }.take(limit)
 
     private fun loadGroup(subId: String): List<ServerRef> =
         MmkvManager.decodeServerList(subId).mapNotNull { guid ->

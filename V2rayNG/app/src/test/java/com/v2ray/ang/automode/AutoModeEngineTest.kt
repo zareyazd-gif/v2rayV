@@ -115,6 +115,20 @@ class AutoModeEngineTest {
     }
 
     @Test
+    fun `ping fallback ranks verified live tunnels without fabricating speed`() {
+        val fallback = engine.selectPingFallback(
+            listOf(
+                measured("slow", 0.0, 900, carried = true),
+                measured("fast", 0.0, 120, carried = true),
+                measured("dead", 0.0, 10, carried = false),
+                measured("invalid", 0.0, -1, carried = true)
+            ), 3
+        )
+        assertEquals(listOf("fast", "slow"), fallback.map { it.guid })
+        assertTrue(fallback.all { it.speedMbps == 0.0 })
+    }
+
+    @Test
     fun `exact measured speed wins even within the same speed bucket`() {
         val winners = engine.selectWinners(
             listOf(measured("fast", 1.49, 900), measured("slow", 1.1, 50)),
