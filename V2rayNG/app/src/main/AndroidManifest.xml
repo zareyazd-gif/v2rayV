@@ -315,6 +315,11 @@
         </service>
 
         <receiver
+            android:name=".receiver.VpnNotificationReceiver"
+            android:exported="false"
+            android:process=":RunSoLibV2RayDaemon" />
+
+        <receiver
             android:name=".receiver.WidgetProvider"
             android:exported="true"
             android:process=":RunSoLibV2RayDaemon">

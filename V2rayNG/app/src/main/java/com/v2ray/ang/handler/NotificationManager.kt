@@ -20,6 +20,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.toSpeedString
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.ui.main.MainActivity
+import com.v2ray.ang.receiver.VpnNotificationReceiver
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,8 @@ import kotlin.math.min
 
 object NotificationManager {
     private const val NOTIFICATION_ID = 1
+    private const val PAUSED_NOTIFICATION_ID = 8101
+    private const val PAUSED_KEY = "vpn_notification_paused"
     private const val NOTIFICATION_PENDING_INTENT_CONTENT = 0
     private const val NOTIFICATION_PENDING_INTENT_STOP_V2RAY = 1
     private const val NOTIFICATION_PENDING_INTENT_RESTART_V2RAY = 2
@@ -88,10 +91,8 @@ object NotificationManager {
         val startMainIntent = Intent(service, MainActivity::class.java)
         val contentPendingIntent = PendingIntent.getActivity(service, NOTIFICATION_PENDING_INTENT_CONTENT, startMainIntent, flags)
 
-        val stopV2RayIntent = Intent(AppConfig.BROADCAST_ACTION_SERVICE)
-        stopV2RayIntent.`package` = AppConfig.ANG_PACKAGE
-        stopV2RayIntent.putExtra("key", AppConfig.MSG_STATE_STOP)
-        val stopV2RayPendingIntent = PendingIntent.getBroadcast(service, NOTIFICATION_PENDING_INTENT_STOP_V2RAY, stopV2RayIntent, flags)
+        val stopV2RayPendingIntent = actionIntent(service, VpnNotificationReceiver.EXIT, NOTIFICATION_PENDING_INTENT_STOP_V2RAY)
+        val pausePendingIntent = actionIntent(service, VpnNotificationReceiver.PAUSE, 8102)
 
         val restartV2RayIntent = Intent(AppConfig.BROADCAST_ACTION_SERVICE)
         restartV2RayIntent.`package` = AppConfig.ANG_PACKAGE
@@ -116,8 +117,13 @@ object NotificationManager {
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPendingIntent)
             .addAction(
+                R.drawable.ic_stop_24dp,
+                service.getString(R.string.notification_pause),
+                pausePendingIntent
+            )
+            .addAction(
                 R.drawable.ic_delete_24dp,
-                service.getString(R.string.notification_action_stop_v2ray),
+                service.getString(R.string.notification_exit),
                 stopV2RayPendingIntent
             )
             .addAction(
@@ -129,6 +135,55 @@ object NotificationManager {
         //mBuilder?.setDefaults(NotificationCompat.FLAG_ONLY_ALERT_ONCE)
 
         service.startForeground(NOTIFICATION_ID, mBuilder?.build())
+    }
+
+    private fun actionIntent(context: Context, action: String, requestCode: Int): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, requestCode, Intent(context, VpnNotificationReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    fun isPaused(): Boolean = MmkvManager.decodeSettingsBool(PAUSED_KEY)
+
+    fun markPaused() {
+        MmkvManager.encodeSettings(PAUSED_KEY, true)
+    }
+
+    /** Separate ordinary notification: no VPN foreground service, tunnel or timer is kept alive. */
+    fun showPaused(context: Context) {
+        if (!isPaused()) return
+        val ctx = AppLocaleManager.localizedContext(context)
+        val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(AppConfig.RAY_NG_CHANNEL_ID, AppConfig.RAY_NG_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_LOW).apply { lockscreenVisibility = Notification.VISIBILITY_PRIVATE }
+            )
+            AppConfig.RAY_NG_CHANNEL_ID
+        } else ""
+        val open = PendingIntent.getActivity(ctx, NOTIFICATION_PENDING_INTENT_CONTENT,
+            Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notification = NotificationCompat.Builder(ctx, channel)
+            .setSmallIcon(R.drawable.ic_stat_name)
+            .setContentTitle(ctx.getString(R.string.notification_paused_title))
+            .setContentText(ctx.getString(R.string.notification_paused_text))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .addAction(R.drawable.ic_restore_24dp, ctx.getString(R.string.notification_resume),
+                actionIntent(ctx, VpnNotificationReceiver.RESUME, 8103))
+            .addAction(R.drawable.ic_delete_24dp, ctx.getString(R.string.notification_exit),
+                actionIntent(ctx, VpnNotificationReceiver.EXIT, NOTIFICATION_PENDING_INTENT_STOP_V2RAY))
+            .build()
+        manager.notify(PAUSED_NOTIFICATION_ID, notification)
+    }
+
+    fun clearPaused(context: Context) {
+        MmkvManager.encodeSettings(PAUSED_KEY, false)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(PAUSED_NOTIFICATION_ID)
     }
 
     /**

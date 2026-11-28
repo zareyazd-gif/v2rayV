@@ -6,6 +6,7 @@ import java.io.Serializable
 data class AutoModeMessage(
     val key: Int,
     val connectFirst: Boolean = false,
+    val resumePaused: Boolean = false,
 ) : Serializable
 
 /**

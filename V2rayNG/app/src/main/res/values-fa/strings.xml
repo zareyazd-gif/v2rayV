@@ -603,4 +603,10 @@
     <string name="disclosure_never_title">چه چیزی هرگز نمی‌فرستد</string>
     <string name="disclosure_never">نه analytics، نه telemetry، نه گزارش crash، نه شناسهٔ تبلیغاتی، نه حساب کاربری. هیچ‌چیز نصب تو را شناسایی نمی‌کند، و هیچ سروری متعلق به این اپ وجود ندارد که چیزی دربارهٔ تو جمع کند.</string>
     <string name="drawer_battery">در پس‌زمینه زنده بماند</string>
+    <string name="notification_pause">قطع موقت</string>
+    <string name="notification_resume">وصل</string>
+    <string name="notification_exit">قطع کامل و خروج</string>
+    <string name="notification_paused_title">فیلترشکن: قطع موقت</string>
+    <string name="notification_paused_text">VPN خاموش است؛ برای اتصال دوباره روی وصل بزنید.</string>
+    <string name="notification_resume_permission">برای اجازه اتصال VPN، برنامه را باز کنید.</string>
 </resources>

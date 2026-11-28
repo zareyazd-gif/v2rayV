@@ -85,6 +85,15 @@ object CoreServiceManager {
 
     fun getRunningServerGuid(): String? = runningGuid
 
+    /** Notification actions share the ordinary shutdown path, including VPN interface cleanup. */
+    fun stopFromNotification(context: Context, pause: Boolean) {
+        if (pause) NotificationManager.markPaused() else NotificationManager.clearPaused(context)
+        AutoModeRunService.cancelConnectionRun()
+        SmartSwitchController.stopMonitoring()
+        if (isRunning() || runningGuid != null || pause) serviceControl?.get()?.stopService()
+        if (pause) NotificationManager.showPaused(context)
+    }
+
     /** A lightweight health check on the running core, not the physical network. */
     fun probeActiveDelay(iranMode: Boolean): Long? {
         if (isReloading || !isRunning()) return null
@@ -200,6 +209,7 @@ object CoreServiceManager {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
         }
         runningGuid = guid
+        NotificationManager.clearPaused(service)
         NotificationManager.startSpeedNotification()
         SmartSwitchController.startMonitoring(service)
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
@@ -551,6 +561,7 @@ object CoreServiceManager {
                 }
 
                 AppConfig.MSG_STATE_STOP -> {
+                    NotificationManager.clearPaused(serviceControl.getService())
                     AutoModeRunService.cancelConnectionRun()
                     LogUtil.i(AppConfig.TAG, "StartCore-Manager: Stop service")
                     serviceControl.stopService()

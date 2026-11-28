@@ -27,6 +27,7 @@ import com.v2ray.ang.enums.NotificationChannelType
 import com.v2ray.ang.extension.serializable
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.helper.NotificationHelper
 import com.v2ray.ang.util.JsonUtil
@@ -52,12 +53,14 @@ class AutoModeRunService : Service() {
         fun cancelConnectionRun() {
             connectionRun?.let {
                 it.connectionCancelled = true
+                it.resumeQueued = false
                 it.engine?.stop()
             }
         }
     }
 
     @Volatile private var connectionCancelled = false
+    @Volatile private var resumeQueued = false
     @Volatile private var startedGuid: String? = null
 
     override fun attachBaseContext(newBase: Context?) {
@@ -128,7 +131,7 @@ class AutoModeRunService : Service() {
         }
 
         when (message.key) {
-            AppConfig.MSG_AUTOMODE_START -> handleStart(message.connectFirst)
+            AppConfig.MSG_AUTOMODE_START -> handleStart(message.connectFirst, message.resumePaused)
             AppConfig.MSG_AUTOMODE_REFRESH -> handleScheduledRefresh(startId)
             AppConfig.MSG_AUTOMODE_PULSE -> handlePulse(startId)
             AppConfig.MSG_AUTOMODE_CANCEL -> handleCancel()
@@ -182,7 +185,7 @@ class AutoModeRunService : Service() {
         if (engine == null && !AutoModeEngine.isRunInFlight()) stopSelf(startId)
     }
 
-    private fun handleStart(connectFirst: Boolean = false) {
+    private fun handleStart(connectFirst: Boolean = false, resumePaused: Boolean = false) {
         NotificationHelper.startForeground(
             this,
             NotificationChannelType.AUTO_MODE,
@@ -193,7 +196,12 @@ class AutoModeRunService : Service() {
 
         // A second tap while a run is in flight must not start a competing pipeline: the
         // two would import into the same scratch groups and delete each other's servers.
+        if (resumePaused && !NotificationManager.isPaused()) {
+            if (engine == null) stopSelf()
+            return
+        }
         if (engine != null) {
+            if (resumePaused && connectionCancelled) resumeQueued = true
             LogUtil.i(AppConfig.TAG, "AutoMode: run already in progress, ignoring start")
             publishProgress(true, lastMessage, lastRemainingMillis)
             return
@@ -201,7 +209,8 @@ class AutoModeRunService : Service() {
 
         connectionCancelled = false
         startedGuid = null
-        if (connectFirst) connectionRun = this
+        connectionRun = this
+        resumeQueued = false
         val runEngine = AutoModeEngine(
             context = this,
             onProgress = { text ->
@@ -243,7 +252,17 @@ class AutoModeRunService : Service() {
 
         serviceScope.launch {
             val result = try {
-                if (connectFirst && !connectionCancelled && !CoreServiceManager.isRunning()) {
+                // A notification resume can follow a pause before native shutdown finishes.
+                if (resumePaused) {
+                    repeat(20) {
+                        if (CoreServiceManager.isRunning() && !connectionCancelled) delay(100)
+                    }
+                    if (connectionCancelled || !NotificationManager.isPaused() || CoreServiceManager.isRunning()) {
+                        runEngine.stop()
+                    }
+                }
+                if (connectFirst && !connectionCancelled && !CoreServiceManager.isRunning() &&
+                    (!resumePaused || NotificationManager.isPaused())) {
                     val cached = AutoModeReserve.fastStartCandidate(AutoModeSourceManager.getStore())
                     if (cached != null) {
                         launchConnection(cached)
@@ -259,13 +278,22 @@ class AutoModeRunService : Service() {
                 null
             }
 
-            engine = null
-            if (connectionRun === this@AutoModeRunService) connectionRun = null
             val finalMessage = result?.message?.takeIf { it.isNotBlank() }
                 ?: getString(R.string.automode_failed)
             publishFinish(finalMessage)
-            NotificationHelper.stopForeground(this@AutoModeRunService)
-            stopSelf()
+            // Main-thread serialization with notification actions avoids racing a new start
+            // against cleanup of the cancelled pipeline.
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                engine = null
+                if (resumeQueued && NotificationManager.isPaused()) {
+                    resumeQueued = false
+                    handleStart(connectFirst = true, resumePaused = true)
+                } else {
+                    if (connectionRun === this@AutoModeRunService) connectionRun = null
+                    NotificationHelper.stopForeground(this@AutoModeRunService)
+                    stopSelf()
+                }
+            }
         }
     }
 
@@ -310,6 +338,7 @@ class AutoModeRunService : Service() {
     private fun handleCancel() {
         LogUtil.i(AppConfig.TAG, "AutoMode: cancel requested")
         connectionCancelled = true
+        resumeQueued = false
         engine?.stop()
         // The engine checks its stop flag between stages, so the run winds itself down and
         // still gets to clean up its scratch groups. Killing the service here would leave
