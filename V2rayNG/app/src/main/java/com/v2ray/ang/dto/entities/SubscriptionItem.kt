@@ -14,5 +14,6 @@ data class SubscriptionItem(
     var allowInsecureUrl: Boolean = false,
     var userAgent: String? = null,
     var requestHeaders: String? = null,
+    var usage: com.v2ray.ang.automode.SubscriptionUsage? = null,
 )
 

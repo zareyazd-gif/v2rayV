@@ -564,6 +564,7 @@ object AngConfigManager {
             val proxyUsername = SettingsManager.getSocksUsername()
             val proxyPassword = SettingsManager.getSocksPassword()
 
+            var usageHeader: String? = null
             var configText = if (directOnly) "" else try {
                 val httpPort = SettingsManager.getHttpPort()
                 HttpUtil.getUrlContentWithUserAgent(
@@ -575,7 +576,8 @@ object AngConfigManager {
                         httpPort = httpPort,
                         proxyUsername = proxyUsername,
                         proxyPassword = proxyPassword
-                    )
+                    ),
+                    onSubscriptionHeader = { usageHeader = it }
                 )
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
@@ -589,7 +591,8 @@ object AngConfigManager {
                             userAgent = userAgent,
                             requestHeaders = requestHeaders,
                             timeout = timeoutMillis
-                        )
+                        ),
+                        onSubscriptionHeader = { usageHeader = it }
                     )
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "Update subscription: Failed to get URL content with user agent", e)
@@ -614,6 +617,7 @@ object AngConfigManager {
                 count += parseConfigViaSub(body, it.guid, append = count > 0)
             }
             if (count > 0) {
+                it.subscription.usage = com.v2ray.ang.automode.SubscriptionUsage.parse(usageHeader)
                 it.subscription.lastUpdated = System.currentTimeMillis()
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
                 LogUtil.i(AppConfig.TAG, "Subscription updated: ${it.subscription.remarks}, $count configs")

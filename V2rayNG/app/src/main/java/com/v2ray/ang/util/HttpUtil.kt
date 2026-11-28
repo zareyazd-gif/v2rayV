@@ -143,7 +143,7 @@ object HttpUtil {
      * @throws IOException If an I/O error occurs.
      */
     @Throws(IOException::class)
-    fun getUrlContentWithUserAgent(request: UrlContentRequest): String {
+    fun getUrlContentWithUserAgent(request: UrlContentRequest, onSubscriptionHeader: ((String?) -> Unit)? = null): String {
         var currentUrl = request.url
         var redirects = 0
         val maxRedirects = 3
@@ -193,7 +193,9 @@ object HttpUtil {
                     }
 
                     response.isSuccessful -> {
-                        return response.body?.string() ?: ""
+                        val body = response.body?.string() ?: ""
+                        onSubscriptionHeader?.invoke(response.headers.values("Subscription-Userinfo").singleOrNull())
+                        return body
                     }
 
                     else -> {
