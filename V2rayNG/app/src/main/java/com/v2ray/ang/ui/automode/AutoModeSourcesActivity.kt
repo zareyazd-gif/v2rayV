@@ -147,7 +147,6 @@ private fun AutoModeSourcesScreen(
                     listOf(
                         AutoModeSourceMode.PERSONAL to R.string.automode_source_personal,
                         AutoModeSourceMode.PUBLIC to R.string.automode_source_public,
-                        AutoModeSourceMode.COMBINED to R.string.automode_source_combined,
                     ).forEach { (mode, label) ->
                         FilterChip(selected = state.sourceMode == mode,
                             onClick = { viewModel.setSourceMode(mode) }, label = { Text(stringResource(label)) })

@@ -58,8 +58,7 @@ data class AutoModeSource(
  */
 enum class AutoModeSourceMode(val usePersonal: Boolean, val usePublic: Boolean) {
     PERSONAL(true, false),
-    PUBLIC(false, true),
-    COMBINED(true, true);
+    PUBLIC(false, true);
 
     companion object {
         fun fromStored(value: String?): AutoModeSourceMode =

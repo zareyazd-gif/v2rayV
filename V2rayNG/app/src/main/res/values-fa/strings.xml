@@ -612,6 +612,5 @@
     <string name="automode_source_mode">انتخاب نوع منابع</string>
     <string name="automode_source_personal">شخصی</string>
     <string name="automode_source_public">خودکار (عمومی)</string>
-    <string name="automode_source_combined">ترکیبی</string>
     <string name="automode_source_mode_hint">از اتصال یا بررسی بعدی اعمال می‌شود. سلامت و سرعت منابع عمومی بررسی می‌شود، اما مالکیت امن آن‌ها تضمین نمی‌شود.</string>
 </resources>
