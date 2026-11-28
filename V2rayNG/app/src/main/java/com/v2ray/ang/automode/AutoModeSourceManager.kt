@@ -185,6 +185,10 @@ object AutoModeSourceManager {
             result.add(existing[url] ?: AutoModeSource(url = url))
         }
 
+        if (!store.manualSourcesOnly || store.sources.map { it.url }.toSet() != result.map { it.url }.toSet()) {
+            store.personalReserve = false
+        }
+        store.manualSourcesOnly = true
         store.sources = result
         save()
         return result.size

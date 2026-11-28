@@ -91,6 +91,10 @@ data class AutoModeStore(
 
     var sources: MutableList<AutoModeSource> = mutableListOf(),
 
+    /** The user explicitly supplied the source list; never silently expand it. */
+    var manualSourcesOnly: Boolean = false,
+    var personalReserve: Boolean = false,
+
     /**
      * The list every run imports from regardless of what the user has added, and the proxy
      * list used to reach it when the network blocks the host. Blank means the built-in

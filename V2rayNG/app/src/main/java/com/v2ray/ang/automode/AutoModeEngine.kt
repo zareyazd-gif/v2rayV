@@ -3,6 +3,8 @@ package com.v2ray.ang.automode
 import android.content.Context
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.RealPingEvent
+import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
@@ -319,10 +321,21 @@ class AutoModeEngine(
             AngConfigManager.updateConfigViaSubAll(timeoutMillis = 5000)
             if (isStopped()) return@withContext cancelled(result)
 
-            val saved = applyFilters(loadPersonalServers(), store)
-            val personalRun = saved.isNotEmpty()
+            val savedProfiles = loadPersonalServers()
+            val saved = applyFilters(savedProfiles, store)
+            val hasSubscription = MmkvManager.decodeSubscriptions().any {
+                it.subscription.enabled && it.subscription.url.isNotBlank()
+            }
+            val personalRun = savedProfiles.isNotEmpty() || hasSubscription || store.manualSourcesOnly
             if (personalRun) {
-                report("Using your ${saved.size} saved servers; skipping public catalog.")
+                report("Using your saved servers only; skipping public catalog.")
+                if (store.manualSourcesOnly) {
+                    sources = store.sources.filter { it.enabled }
+                    result.sourcesUsed = sources.size
+                    fetched = fetchPersonalSources(sources)
+                    result.fetched = fetched.count { !it.value.failed }
+                    reachedNetwork = result.fetched > 0
+                }
             } else {
                 proxy = resolveRoute(store)
                 if (isStopped()) return@withContext cancelled(result)
@@ -339,7 +352,7 @@ class AutoModeEngine(
 
             if (isStopped()) return@withContext cancelled(result)
             beginStage(AutoModeStage.IMPORTING)
-            poolBySource = importCandidates(sources, fetched)
+            poolBySource = importCandidates(sources, fetched, exhaustive = personalRun)
             fetched = fetched.mapValues { it.value.copy(text = "") }
             var candidates = (saved + poolBySource.values.flatten()).distinctBy { it.guid }
             val beforeFilter = candidates.size
@@ -399,7 +412,10 @@ class AutoModeEngine(
             // Champions from the previous run are re-tested rather than grandfathered,
             // so a server that has since died loses its slot on its own.
             // Do not mix public reserve profiles into a personal-server run.
-            val champions = if (personalRun) emptyList() else applyFilters(loadGroup(TOP_GROUP_ID), store)
+            val mayReusePersonal = personalRun && store.manualSourcesOnly && store.personalReserve &&
+                sources.isNotEmpty() && result.fetched == 0
+            val champions = if (!personalRun || mayReusePersonal) applyFilters(loadGroup(TOP_GROUP_ID), store)
+                else emptyList()
             val championDelays = runPingBatch(champions.map { it.guid }, onlyTcp = false)
             val liveChampions = champions.filter {
                 (championDelays[it.guid] ?: -1L) in 1..maxDelay(store.iranMode)
@@ -437,7 +453,7 @@ class AutoModeEngine(
             val winners = if (ranked.isEmpty() && personalRun && !store.iranMode) {
                 // The download test host may be unavailable even when a tunnel carried a
                 // fresh real-ping request. Keep that evidence, never invent a speed.
-                val fallback = selectPingFallback(working.map { ref ->
+                val fallback = selectPingFallback((working + liveChampions).map { ref ->
                     AutoModeMeasurement(guid = ref.guid, profile = ref.profile,
                         delayMillis = MmkvManager.decodeServerAffiliationInfo(ref.guid)?.testDelayMillis ?: -1L,
                         carriedRequest = true)
@@ -450,6 +466,7 @@ class AutoModeEngine(
 
             bestSpeedBySource = bestSpeedPerSource(poolBySource, measurements)
 
+            if (winners.isNotEmpty()) store.personalReserve = personalRun
             val published = publishWinners(winners, keepPersonalNames = personalRun)
             if (!isStopped()) published.firstOrNull()?.let(onFirstAcceptable)
             if (!personalRun) AutoModeSourceManager.adaptSourceCount(store, working.size, target)
@@ -520,7 +537,7 @@ class AutoModeEngine(
             // Runs even when a stage bailed out, so the scratch groups never survive a
             // run and the source health always reflects what actually happened.
             try {
-                finishSources(
+                if (!storeManualSourcesOnly()) finishSources(
                     sources, fetched, poolBySource, realPingTested,
                     workingIds, winnerIds, bestSpeedBySource, reachedNetwork,
                 )
@@ -630,6 +647,28 @@ class AutoModeEngine(
             return@withContext live != null
         }
 
+    private fun storeManualSourcesOnly(): Boolean = AutoModeSourceManager.getStore().manualSourcesOnly
+
+    /** Private subscription URLs go only to their specified hosts, not public catalog mirrors. */
+    private suspend fun fetchPersonalSources(sources: List<AutoModeSource>): Map<String, FetchResult> = coroutineScope {
+        val gate = Semaphore(4)
+        sources.map { source ->
+            async {
+                gate.withPermit {
+                    val body = try {
+                        HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(url = source.url, timeout = 5000))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    source.url to if (body.isBlank()) FetchResult("", null, true)
+                        else FetchResult(body, md5(body), false)
+                }
+            }
+        }.awaitAll().toMap()
+    }
+
     private suspend fun fetchSources(
         sources: List<AutoModeSource>,
         proxy: AutoModeProxy?,
@@ -668,6 +707,7 @@ class AutoModeEngine(
     private fun importCandidates(
         sources: List<AutoModeSource>,
         fetched: Map<String, FetchResult>,
+        exhaustive: Boolean = false,
     ): Map<String, List<ServerRef>> {
         val result = linkedMapOf<String, List<ServerRef>>()
         val usable = sources.filter { fetched[it.url]?.failed == false && fetched[it.url]?.text.isNullOrBlank() == false }
@@ -690,7 +730,7 @@ class AutoModeEngine(
             val payload = if (uris.isEmpty()) {
                 stripSubscriptionUrls(raw)
             } else {
-                uris.shuffled().take(quota).joinToString("\n")
+                (if (exhaustive) uris.distinct() else uris.shuffled().take(quota)).joinToString("\n")
             }
 
             if (payload.isBlank()) {
@@ -1146,8 +1186,9 @@ class AutoModeEngine(
             val country = winner.exitCountry ?: CountryHint.fromRemark(winner.profile.remarks)
             val profile = winner.profile.copy(
                 subscriptionId = TOP_GROUP_ID,
-                remarks = if (keepPersonalNames && winner.profile.remarks.isNotBlank())
-                    "${winner.profile.remarks.take(60)} · ${label(index, winner, country)}"
+                remarks = if (keepPersonalNames && winner.profile.remarks.isNotBlank() &&
+                    !winner.profile.remarks.startsWith("#"))
+                    "${winner.profile.remarks.substringBefore(" · #").take(60)} · ${label(index, winner, country)}"
                 else label(index, winner, country),
             )
 
