@@ -260,7 +260,7 @@ class AutoModeRunService : Service() {
             }
 
             engine = null
-            if (connectionRun === this) connectionRun = null
+            if (connectionRun === this@AutoModeRunService) connectionRun = null
             val finalMessage = result?.message?.takeIf { it.isNotBlank() }
                 ?: getString(R.string.automode_failed)
             publishFinish(finalMessage)
