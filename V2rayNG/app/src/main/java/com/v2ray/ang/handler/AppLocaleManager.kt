@@ -21,11 +21,31 @@ object AppLocaleManager {
      * Migrates the existing MMKV language preference and restores it before the first activity.
      */
     fun initialize(context: Context) {
+        initializePersianDefault(context)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Api33.prepareMigration(context)
         } else {
             initializeCompat(context)
         }
+    }
+
+    /** Set Persian on new installs and upgrades that still use the automatic locale.
+     * Never overwrite an explicit existing locale or a later user choice. */
+    private fun initializePersianDefault(context: Context) {
+        val key = "persian_default_initialized_v1"
+        if (MmkvManager.decodeSettingsBool(key, false)) return
+        val stored = MmkvManager.decodeSettingsString(AppConfig.PREF_LANGUAGE)
+        val current = LocaleManagerCompat.getApplicationLocales(context)
+        if ((stored == null || stored == Language.AUTO.code) && current.isEmpty) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val manager = context.getSystemService(LocaleManager::class.java)
+                manager.applicationLocales = android.os.LocaleList(requireNotNull(Language.PERSIAN.locale))
+            } else {
+                AppCompatDelegate.setApplicationLocales(Language.PERSIAN.toLocaleList())
+            }
+            persistLegacyPreference(Language.PERSIAN)
+        }
+        MmkvManager.encodeSettings(key, true)
     }
 
     /**
