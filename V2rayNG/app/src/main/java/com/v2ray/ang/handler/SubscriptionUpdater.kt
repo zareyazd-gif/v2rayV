@@ -35,26 +35,9 @@ object SubscriptionUpdater {
         context: Context = AngApplication.application,
         forceReschedule: Boolean = false
     ) {
-        val existingWorkPolicy =
-            if (forceReschedule) {
-                ExistingPeriodicWorkPolicy.REPLACE
-            } else {
-                ExistingPeriodicWorkPolicy.KEEP
-            }
-
-        MmkvManager.decodeSubscriptions()
-            .filter { it.subscription.autoUpdate && it.subscription.url.isNotEmpty() }
-            .forEach { sub ->
-                scheduleOne(
-                    context = context,
-                    subId = sub.guid,
-                    existingWorkPolicy = existingWorkPolicy
-                )
-            }
-        LogUtil.i(
-            AppConfig.TAG,
-            "SubscriptionUpdater: sync complete forceReschedule=$forceReschedule"
-        )
+        // Refresh on explicit connect/manual request, not while VPN is off.
+        RemoteWorkManager.getInstance(context)
+            .cancelAllWorkByTag(AppConfig.SUBSCRIPTION_UPDATE_TASK_NAME)
     }
 
     /**
@@ -62,11 +45,7 @@ object SubscriptionUpdater {
      * Call from: SubEditActivity after saving, after a manual update (to reset the timer).
      */
     fun syncOne(context: Context = AngApplication.application, subId: String) {
-        scheduleOne(
-            context = context,
-            subId = subId,
-            existingWorkPolicy = ExistingPeriodicWorkPolicy.REPLACE
-        )
+        cancelOne(context, subId)
     }
 
     /**
@@ -167,23 +146,6 @@ object SubscriptionUpdater {
         CoroutineWorker(context, params) {
 
         @SuppressLint("MissingPermission")
-        override suspend fun doWork(): Result {
-            val subId = inputData.getString(KEY_SUB_ID)
-            LogUtil.i(AppConfig.TAG, "SubscriptionUpdater update starting via Service: $subId")
-
-            if (subId.isNullOrEmpty()) {
-                LogUtil.w(AppConfig.TAG, "SubscriptionUpdater: missing subId in worker input")
-                return Result.success()
-            }
-
-            updateLastUpdatedAndReschedule(applicationContext, subId)
-
-            MessageHelper.sendMsg2SubscriptionService(
-                applicationContext,
-                SubscriptionUpdateMessage(AppConfig.MSG_SUB_UPDATE_START, true, listOf(subId))
-            )
-
-            return Result.success()
-        }
+        override suspend fun doWork(): Result = Result.success()
     }
 }

@@ -131,29 +131,8 @@ class AutoModeRunService : Service() {
      * into the UI.
      */
     private fun handleScheduledRefresh(startId: Int) {
-        // Before anything that reads the store. isRefreshDue() calls reload(), which
-        // replaces the process-wide cached store with a fresh object off disk — and a run
-        // in flight is holding a reference to the old one, writing its source health into
-        // it for minutes before saving. Reloading underneath it means the run saves the
-        // replacement instead and everything it learned is dropped, silently.
-        if (AutoModeEngine.isRunInFlight()) {
-            LogUtil.i(AppConfig.TAG, "AutoMode: a run is already in flight, skipping the scheduled refresh")
-            return
-        }
-        if (CoreServiceManager.isRunning()) {
-            LogUtil.i(AppConfig.TAG, "AutoMode: tunnel is up, deferring scheduled refresh")
-            stopSelf(startId)
-            return
-        }
-        if (!AutoModeScheduler.isRefreshDue()) {
-            LogUtil.i(
-                AppConfig.TAG,
-                "AutoMode: reserve holds ${AutoModeScheduler.reserveSize()} and is current, skipping scheduled refresh"
-            )
-            stopSelf(startId)
-            return
-        }
-        handleStart()
+        // Ignore stale scheduled intents without interrupting an explicit connect.
+        if (engine == null && !AutoModeEngine.isRunInFlight()) stopSelf(startId)
     }
 
     /**
@@ -177,37 +156,8 @@ class AutoModeRunService : Service() {
      * reserve it would have measured.
      */
     private fun handlePulse(startId: Int) {
-        if (engine != null || AutoModeEngine.isRunInFlight()) {
-            // 🔴 Deliberately NOT stopSelf(startId).
-            //
-            // `stopSelf(int)` stops the service whenever the id it is given is the most
-            // recent one delivered — and a pulse arriving during a run IS the most recent
-            // one. So the guard that exists to protect the run was destroying it:
-            // onDestroy calls engine?.stop() and cancels the service scope, so a run three
-            // minutes and a couple of hundred megabytes in was thrown away, and the user
-            // was shown a failure.
-            //
-            // Worse, the pulse is asked for on every app open, which made "open the app
-            // while a background refresh happens to be running" — an ordinary thing to do —
-            // the way to kill it.
-            //
-            // Returning leaves the run owning the service, which is right: it will call
-            // stopSelf() itself when it finishes.
-            LogUtil.i(AppConfig.TAG, "AutoMode: a run is in flight, skipping the pulse")
-            return
-        }
-        serviceScope.launch {
-            try {
-                AutoModePulse.run(this@AutoModeRunService)
-            } catch (e: Exception) {
-                // Nothing downstream depends on a pulse having happened: an absent result
-                // reads as "not known to be alive", which is the same conclusion a failed
-                // one would reach.
-                LogUtil.w(AppConfig.TAG, "AutoMode: pulse failed: ${e.message}")
-            } finally {
-                stopSelf(startId)
-            }
-        }
+        // The live VPN has its own monitor; no independent background scans.
+        if (engine == null && !AutoModeEngine.isRunInFlight()) stopSelf(startId)
     }
 
     private fun handleStart() {

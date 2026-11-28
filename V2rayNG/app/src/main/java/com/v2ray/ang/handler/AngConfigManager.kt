@@ -514,11 +514,11 @@ object AngConfigManager {
      *
      * @return Detailed result of the subscription update operation.
      */
-    fun updateConfigViaSubAll(timeoutMillis: Int = 15000): SubscriptionUpdateResult {
+    fun updateConfigViaSubAll(timeoutMillis: Int = 15000, directOnly: Boolean = false): SubscriptionUpdateResult {
         return try {
             val subscriptions = MmkvManager.decodeSubscriptions()
             subscriptions.fold(SubscriptionUpdateResult()) { acc, subscription ->
-                acc + updateConfigViaSub(subscription, timeoutMillis)
+                acc + updateConfigViaSub(subscription, timeoutMillis, directOnly)
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to update config via all subscriptions", e)
@@ -532,7 +532,7 @@ object AngConfigManager {
      * @param it The subscription item.
      * @return Subscription update result.
      */
-    fun updateConfigViaSub(it: SubscriptionCache, timeoutMillis: Int = 15000): SubscriptionUpdateResult {
+    fun updateConfigViaSub(it: SubscriptionCache, timeoutMillis: Int = 15000, directOnly: Boolean = false): SubscriptionUpdateResult {
         try {
             // Check if disabled
             if (!it.subscription.enabled) {
@@ -562,7 +562,7 @@ object AngConfigManager {
             val proxyUsername = SettingsManager.getSocksUsername()
             val proxyPassword = SettingsManager.getSocksPassword()
 
-            var configText = try {
+            var configText = if (directOnly) "" else try {
                 val httpPort = SettingsManager.getHttpPort()
                 HttpUtil.getUrlContentWithUserAgent(
                     UrlContentRequest(

@@ -127,89 +127,17 @@ object AutoModeScheduler {
      * Schedules the refresh, keeping any existing schedule so that opening the app does
      * not push the next run further away every time.
      */
-    fun schedule(context: Context = AngApplication.application) {
-        val request = PeriodicWorkRequestBuilder<RefreshTask>(
-            INTERVAL_HOURS, TimeUnit.HOURS,
-            FLEX_HOURS, TimeUnit.HOURS,
-        )
-            .setConstraints(
-                Constraints.Builder()
-                    // 🔴 Unmetered, not merely connected.
-                    //
-                    // A run is not a small job. It fetches source bodies measured in
-                    // megabytes and then downloads from up to nineteen servers for six
-                    // seconds each; the realistic cost is a few hundred megabytes, and the
-                    // ceiling is close to a gigabyte. Nobody asked for it — that is what
-                    // makes it a background refresh — so it must not be paid for out of
-                    // someone's mobile allowance, and Play's Device and Network Abuse
-                    // policy says the same thing in its own words about data transfer the
-                    // user did not initiate.
-                    //
-                    // The cost of this is real and worth stating: a user with no wifi gets
-                    // no background refresh. What they do still get is the pulse, which is
-                    // kilobytes and runs on any network — so the reserve is still *known*
-                    // to be dead, and the next press is a run the user asked for.
-                    .setRequiredNetworkType(NetworkType.UNMETERED)
-                    .setRequiresBatteryNotLow(true)
-                    .build()
-            )
-            // Spread across users and across days, so a fixed list of public sources is
-            // not fetched by everyone at the same moment.
-            .setInitialDelay(Random.nextLong(1, INTERVAL_HOURS), TimeUnit.HOURS)
-            .addTag(TASK_NAME)
-            .build()
+    // Explicit connect and the live VPN monitor own all checking. Cancel legacy work
+    // on app startup/boot and after stopping the VPN; do not queue new idle jobs.
+    fun schedule(context: Context = AngApplication.application) = cancel(context)
 
-        RemoteWorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(TASK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
-        LogUtil.i(AppConfig.TAG, "AutoMode: background refresh scheduled")
-    }
-
-    /**
-     * Schedules the reserve pulse — the cheap half of keeping servers ready.
-     *
-     * Separate from the refresh, and on a shorter period, because the two cost completely
-     * different things. A refresh is a full run: minutes, and hundreds of megabytes. A
-     * pulse is one short request per kept server, so it can run four times as often
-     * without being worth a battery complaint, and it is what makes the refresh's own
-     * decision an informed one.
-     *
-     * It carries no unmetered constraint for the same reason. Kilobytes on someone's
-     * mobile data to find out whether their servers still work is a trade nobody would
-     * refuse, and requiring wifi would leave the very users this app exists for — whose
-     * phone may never see a trusted wifi network — with no maintenance at all.
-     */
-    fun schedulePulse(context: Context = AngApplication.application) {
-        val request = PeriodicWorkRequestBuilder<PulseTask>(
-            PULSE_INTERVAL_HOURS, TimeUnit.HOURS,
-            PULSE_FLEX_HOURS, TimeUnit.HOURS,
-        )
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .setRequiresBatteryNotLow(true)
-                    .build()
-            )
-            .setInitialDelay(Random.nextLong(1, PULSE_INTERVAL_HOURS), TimeUnit.HOURS)
-            .addTag(PULSE_TASK_NAME)
-            // Names the process the work is to be executed in. Without it a
-            // RemoteCoroutineWorker has nothing to bind to and the job fails on its own
-            // arguments rather than on anything it was asked to do.
-            .setInputData(
-                Data.Builder()
-                    .putString(ARGUMENT_PACKAGE_NAME, context.packageName)
-                    .putString(ARGUMENT_CLASS_NAME, AutoModeRemoteWorkerService::class.java.name)
-                    .build()
-            )
-            .build()
-
-        RemoteWorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(PULSE_TASK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
-        LogUtil.i(AppConfig.TAG, "AutoMode: reserve pulse scheduled")
-    }
+    fun schedulePulse(context: Context = AngApplication.application) = cancel(context)
 
     fun cancel(context: Context = AngApplication.application) {
-        RemoteWorkManager.getInstance(context).cancelUniqueWork(TASK_NAME)
-        RemoteWorkManager.getInstance(context).cancelUniqueWork(PULSE_TASK_NAME)
+        val work = RemoteWorkManager.getInstance(context)
+        work.cancelUniqueWork(TASK_NAME)
+        work.cancelUniqueWork(PULSE_TASK_NAME)
+        work.cancelUniqueWork(CATCHUP_TASK_NAME)
     }
 
     /** How many of the servers the reserve is supposed to hold are actually there. */
@@ -280,32 +208,7 @@ object AutoModeScheduler {
      * gone.
      */
     fun refreshAfterTunnelStops(context: Context) {
-        val app = context.applicationContext
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                if (!isRefreshDue()) {
-                    return@launch
-                }
-                val request = OneTimeWorkRequestBuilder<RefreshTask>()
-                    .setConstraints(
-                        Constraints.Builder()
-                            // Same reasoning as the periodic request: the tunnel stopping
-                            // is a user action, but this run is not the one they took.
-                            .setRequiredNetworkType(NetworkType.UNMETERED)
-                            .setRequiresBatteryNotLow(true)
-                            .build()
-                    )
-                    .setInitialDelay(CATCHUP_DELAY_MINUTES, TimeUnit.MINUTES)
-                    .addTag(CATCHUP_TASK_NAME)
-                    .build()
-                RemoteWorkManager.getInstance(app)
-                    .enqueueUniqueWork(CATCHUP_TASK_NAME, ExistingWorkPolicy.REPLACE, request)
-                LogUtil.i(AppConfig.TAG, "AutoMode: reserve is stale, refresh queued for after the tunnel stops")
-            } catch (e: Exception) {
-                // The tunnel is shutting down; nothing here is worth taking that path with it.
-                LogUtil.w(AppConfig.TAG, "AutoMode: could not queue the catch-up refresh: ${e.message}")
-            }
-        }
+        cancel(context.applicationContext)
     }
 
     /**
@@ -320,14 +223,8 @@ object AutoModeScheduler {
     class RefreshTask(context: Context, params: WorkerParameters) :
         CoroutineWorker(context, params) {
 
-        override suspend fun doWork(): Result {
-            LogUtil.i(AppConfig.TAG, "AutoMode: background refresh due")
-            MessageHelper.sendMsg2AutoModeService(
-                applicationContext,
-                AutoModeMessage(AppConfig.MSG_AUTOMODE_REFRESH)
-            )
-            return Result.success()
-        }
+        // Old installations may still have queued work; it must never fetch.
+        override suspend fun doWork(): Result = Result.success()
     }
 
     /**
@@ -343,22 +240,6 @@ object AutoModeScheduler {
     class PulseTask(context: Context, params: WorkerParameters) :
         RemoteCoroutineWorker(context, params) {
 
-        override suspend fun doRemoteWork(): Result {
-            LogUtil.i(AppConfig.TAG, "AutoMode: reserve pulse due")
-            return try {
-                // Already in the core's process by the time this runs, so the native
-                // library can simply be initialised rather than reached for. Idempotent:
-                // the daemon may well have done it already.
-                CoreNativeManager.initCoreEnv(applicationContext)
-                AutoModePulse.run(applicationContext)
-                Result.success()
-            } catch (e: Exception) {
-                // Retrying would spend a wake-up on a reserve that is about to be rebuilt
-                // anyway: a pulse that did not happen reads as "not known to be alive",
-                // which is already the conclusion a failed one would have reached.
-                LogUtil.w(AppConfig.TAG, "AutoMode: reserve pulse failed: ${e.message}")
-                Result.success()
-            }
-        }
+        override suspend fun doRemoteWork(): Result = Result.success()
     }
 }

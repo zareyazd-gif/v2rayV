@@ -129,6 +129,13 @@ class AutoModeEngineTest {
     }
 
     @Test
+    fun `same address with different transport settings is not a duplicate`() {
+        val a = ref("a")
+        val b = ref("b").let { it.copy(profile = it.profile.copy(path = "/another")) }
+        assertEquals(2, engine.mergeForSpeedTest(listOf(a,b), emptyList(), exhaustive = true).size)
+    }
+
+    @Test
     fun `exact measured speed wins even within the same speed bucket`() {
         val winners = engine.selectWinners(
             listOf(measured("fast", 1.49, 900), measured("slow", 1.1, 50)),

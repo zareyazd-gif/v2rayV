@@ -318,7 +318,7 @@ class AutoModeEngine(
             beginStage(AutoModeStage.ROUTING)
             beginStage(AutoModeStage.FETCHING)
             report("Updating your saved subscriptions…")
-            AngConfigManager.updateConfigViaSubAll(timeoutMillis = 5000)
+            AngConfigManager.updateConfigViaSubAll(timeoutMillis = 5000, directOnly = !com.v2ray.ang.core.CoreServiceManager.isRunning())
             if (isStopped()) return@withContext cancelled(result)
 
             val savedProfiles = loadPersonalServers()
@@ -356,7 +356,7 @@ class AutoModeEngine(
             fetched = fetched.mapValues { it.value.copy(text = "") }
             var candidates = (saved + poolBySource.values.flatten()).distinctBy { it.guid }
             val beforeFilter = candidates.size
-            candidates = applyFilters(candidates, store)
+            candidates = applyFilters(candidates, store).distinctBy { it.profile.duplicateIdentity() }
             result.candidates = candidates.size
 
             report(
@@ -908,7 +908,7 @@ class AutoModeEngine(
         exhaustive: Boolean = false,
     ): List<ServerRef> {
         val merged = mutableListOf<ServerRef>()
-        val seen = mutableSetOf<String>()
+        val seen = mutableSetOf<ProfileItem>()
 
         fun add(items: List<ServerRef>, limit: Int) {
             var added = 0
@@ -916,7 +916,7 @@ class AutoModeEngine(
                 if (added >= limit) return
                 if (item.profile.configType == EConfigType.CUSTOM) continue
                 if ((item.profile.serverPort?.toIntOrNull() ?: 0) <= 0) continue
-                if (seen.add(endpointKey(item.profile))) {
+                if (seen.add(item.profile.duplicateIdentity())) {
                     merged.add(item)
                     added++
                 }
@@ -937,8 +937,7 @@ class AutoModeEngine(
         return merged
     }
 
-    private fun endpointKey(item: ProfileItem): String =
-        "${item.configType}|${item.server}|${item.serverPort}|${item.password}"
+
 
     /**
      * Serial by design: two downloads racing over one radio measure the radio, not the
