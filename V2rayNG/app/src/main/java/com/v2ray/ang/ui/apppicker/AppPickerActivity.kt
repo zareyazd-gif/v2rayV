@@ -5,6 +5,16 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.ui.compose.MenuLayoutOrder
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -122,6 +132,21 @@ fun AppPickerScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val layoutKey = "app_picker_display_layout_v1"
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var savedOrder by remember { mutableStateOf(MmkvManager.decodeSettingsString(layoutKey)) }
+    var saveFailed by remember { mutableStateOf(false) }
+    val defaults = apps.map { it.packageName }
+    val order = MenuLayoutOrder.resolve(defaults, savedOrder)
+    val byId = apps.associateBy { it.packageName }
+    fun saveOrder(ids: List<String>) {
+        val encoded = MenuLayoutOrder.encode(ids)
+        if (MmkvManager.encodeSettings(layoutKey, encoded)) { savedOrder = encoded; saveFailed = false }
+        else saveFailed = true
+    }
+    val move by rememberUpdatedState<(String, Int) -> Unit>({ id, delta ->
+        if (searchQuery.isEmpty()) saveOrder(MenuLayoutOrder.move(order, id, delta))
+    })
 
     LaunchedEffect(Unit) {
         onSearch(searchQuery)
@@ -147,7 +172,7 @@ fun AppPickerScreen(
                 },
                 searchPlaceholder = stringResource(R.string.menu_item_search),
                 actions = {
-                    if (!showSearch) {
+                    if (!showSearch && !editing) {
                         IconButton(onClick = { showSearch = true }) {
                             Icon(
                                 painterResource(R.drawable.ic_search_24dp),
@@ -155,7 +180,10 @@ fun AppPickerScreen(
                             )
                         }
                     }
-                    Box {
+                    if (!showSearch) TextButton(onClick = { editing = !editing }) {
+                        Text(stringResource(if (editing) R.string.menu_layout_done else R.string.menu_layout_title))
+                    }
+                    if (!editing) Box {
                         IconButton(onClick = { showMenu = true }) {
                             Icon(
                                 painterResource(R.drawable.ic_more_vert_24dp),
@@ -187,7 +215,27 @@ fun AppPickerScreen(
                 .padding(innerPadding)
                 .verticalScrollbar(listState)
         ) {
-            items(items = apps, key = { it.packageName }) { app ->
+            if (editing) item {
+                Text(stringResource(R.string.menu_layout_drag), Modifier.padding(12.dp))
+                TextButton(onClick = { saveOrder(emptyList()) }, enabled = !isLoading) { Text(stringResource(R.string.menu_layout_reset)) }
+            }
+            if (saveFailed) item { Text(stringResource(R.string.menu_layout_save_error)) }
+            items(items = order.mapNotNull { byId[it] }, key = { it.packageName }) { app ->
+                if (editing) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("↕ " + app.appName, Modifier.weight(1f).padding(12.dp).pointerInput(app.packageName) {
+                            var dy = 0f
+                            val step = 48.dp.toPx()
+                            detectDragGesturesAfterLongPress(onDragStart = { dy = 0f }, onDrag = { change, amount ->
+                                change.consume(); dy += amount.y
+                                if (dy >= step) { move(app.packageName, 1); dy = 0f }
+                                else if (dy <= -step) { move(app.packageName, -1); dy = 0f }
+                            })
+                        })
+                        TextButton(onClick = { move(app.packageName, -1) }, enabled = order.firstOrNull() != app.packageName) { Text("↑") }
+                        TextButton(onClick = { move(app.packageName, 1) }, enabled = order.lastOrNull() != app.packageName) { Text("↓") }
+                    }
+                } else {
                 val checked = selectedPackages.contains(app.packageName)
                 AppListItem(
                     appName = app.appName,
@@ -196,6 +244,7 @@ fun AppPickerScreen(
                     checked = checked,
                     onCheckedChange = { onToggleApp(app.packageName) }
                 )
+                }
                 ItemDivider()
             }
         }
