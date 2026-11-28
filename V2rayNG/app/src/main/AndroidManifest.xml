@@ -23,12 +23,13 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
-    <!--
-      QUERY_ALL_PACKAGES used to be declared here, for the per-app proxy picker's list of
-      installed apps. Both are gone: the whole device goes through the tunnel now, and the
-      permission was the one item on this app's manifest that Play Protect's install-time
-      scan of sideloaded APKs looks for.
-    -->
+    <!-- Enumerate launchable apps for optional split tunnelling without QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
