@@ -53,6 +53,10 @@ class SettingsActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
+        if (intent.getBooleanExtra("openSplitTunnel", false)) {
+            SplitTunnelSettings(initiallyOpen = true, onClosed = { finish() })
+            return
+        }
         SettingsScreen(
             viewModel = viewModel,
             onBackClick = { finish() },
@@ -255,6 +259,7 @@ fun SettingsScreen(
                 onExpandedChange = { vpnSettingsExpanded = it }
             )
             if (vpnSettingsExpanded) {
+                SplitTunnelSettings()
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_ipv6_enabled),
                     summary = stringResource(R.string.summary_pref_ipv6_enabled),
