@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_layout_title">Layout</string>
+    <string name="menu_layout_done">Done</string>
+    <string name="menu_layout_reset">Restore defaults</string>
+    <string name="menu_layout_up">Move up</string>
+    <string name="menu_layout_down">Move down</string>
+    <string name="menu_layout_drag">Hold and drag to reorder</string>
+    <string name="menu_layout_save_error">Could not save layout</string>
+</resources>
