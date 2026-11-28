@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="split_tunnel_title">مدیریت دسترسی برنامه‌ها</string>
+    <string name="split_tunnel_all">همه برنامه‌ها</string>
+    <string name="split_tunnel_exclude">همه به‌جز برنامه‌های انتخابی</string>
+    <string name="split_tunnel_include">فقط برنامه‌های انتخابی</string>
+    <string name="split_tunnel_choose">انتخاب برنامه‌ها</string>
+    <string name="split_tunnel_selected">تعداد انتخاب‌شده: %1$d</string>
+    <string name="split_tunnel_warning">برنامه‌های مستثنا از اینترنت عادی استفاده می‌کنند. تغییرات پس از بازگشت و اتصال مجدد اعمال می‌شود و ممکن است اتصال لحظه‌ای قطع شود.</string>
+    <string name="split_tunnel_empty">حداقل یک برنامه معتبر انتخاب کنید.</string>
+    <string name="split_tunnel_save_error">ذخیره تنظیمات ناموفق بود.</string>
+    <string name="split_tunnel_apply">اعمال تنظیمات</string>
+    <string name="split_tunnel_visibility">فقط برنامه‌های قابل مشاهده برای اندروید در فهرست قرار می‌گیرند.</string>
+    <string name="split_tunnel_saved">ذخیره شد؛ برای اعمال، دوباره متصل شوید.</string>
+    <string name="split_tunnel_invalid">تنظیمات ذخیره‌شده نامعتبر است؛ حالت جدید را انتخاب کنید.</string>
+</resources>
