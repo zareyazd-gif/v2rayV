@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_layout_title">چیدمان</string>
+    <string name="menu_layout_done">پایان ویرایش</string>
+    <string name="menu_layout_reset">بازگردانی چیدمان پیش‌فرض</string>
+    <string name="menu_layout_up">انتقال به بالا</string>
+    <string name="menu_layout_down">انتقال به پایین</string>
+    <string name="menu_layout_drag">برای جابه‌جایی، نگه دارید و بکشید</string>
+    <string name="menu_layout_save_error">ذخیره چیدمان ناموفق بود</string>
+</resources>
