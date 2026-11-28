@@ -4,6 +4,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.automode.SubscriptionUsage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -375,6 +385,8 @@ private fun ServerListScreen(
                         )
                     }
 
+                    SubscriptionUsagePanel(uiState.selectedGroupId)
+
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier.fillMaxSize(),
@@ -411,6 +423,56 @@ private fun ServerListScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The selected subscription only. Aggregate groups never mix different providers. */
+@Composable
+private fun SubscriptionUsagePanel(subscriptionId: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val usage by produceState<SubscriptionUsage?>(initialValue = null, subscriptionId) {
+        value = null
+        if (subscriptionId.isNotBlank()) {
+            while (true) {
+                value = withContext(Dispatchers.IO) {
+                    MmkvManager.decodeSubscription(subscriptionId)?.usage
+                }
+                delay(5000L)
+            }
+        }
+    }
+    val context = LocalContext.current
+    val unknown = stringResource(R.string.subscription_usage_unknown)
+    fun formatBytes(value: Long?): String =
+        value?.let { android.text.format.Formatter.formatFileSize(context, it) } ?: unknown
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        TextButton(onClick = { expanded = !expanded }) {
+            Text(stringResource(R.string.subscription_usage_title) + if (expanded) " ▲" else " ▼")
+        }
+        if (expanded) {
+            if (subscriptionId.isBlank()) {
+                Text(stringResource(R.string.subscription_usage_no_selection))
+            } else {
+                val current = usage
+                val expiry = current?.expiresAtSeconds?.let {
+                    java.text.DateFormat.getDateInstance().format(java.util.Date(it * 1000L))
+                } ?: unknown
+                val total = current?.total
+                val used = current?.used
+                Text(stringResource(R.string.subscription_usage_total, formatBytes(total)))
+                Text(stringResource(R.string.subscription_usage_used, formatBytes(used)))
+                Text(stringResource(R.string.subscription_usage_remaining, formatBytes(current?.remaining)))
+                if (total != null && total > 0 && used != null) {
+                    LinearProgressIndicator(
+                        progress = { (used.toDouble() / total.toDouble()).coerceIn(0.0, 1.0).toFloat() },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                    )
+                }
+                Text(stringResource(R.string.subscription_usage_download, formatBytes(current?.download)), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.subscription_usage_upload, formatBytes(current?.upload)), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.subscription_usage_expiry, expiry), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
