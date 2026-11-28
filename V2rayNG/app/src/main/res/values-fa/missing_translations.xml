@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drawer_servers">سرورها</string>
+    <string name="automode_sources_health">%1$d منبع شناخته‌شده · %2$d فعال · %3$d کنار گذاشته‌شده به‌دلیل نداشتن نتیجه. حالت خودکار منابع مناسب را انتخاب می‌کند؛ بهترین‌ها در زیر آمده‌اند.</string>
+    <string name="automode_sources_show_all">نمایش همه %1$d منبع</string>
+    <string name="automode_sources_show_top">نمایش فقط بهترین منابع</string>
+    <string name="automode_section_smart_switch">تعویض هوشمند</string>
+    <string name="automode_smart_switch_label">تعویض سرور در صورت افت کیفیت</string>
+    <string name="automode_smart_switch_hint">هنگام اتصال، ترافیک عبوری از تونل بررسی می‌شود. اگر درخواست‌ها بی‌پاسخ بمانند یا سرعت به میزان قابل‌توجهی افت کند، سرور ذخیره بعدی انتخاب می‌شود.\n\nاین قابلیت فقط هنگام استفاده از اتصال عمل می‌کند؛ در زمان بیکاری گوشی اقدامی نمی‌کند. تعویض سرور ممکن است اتصال‌های باز را قطع کند، بنابراین تنها پس از تداوم مشکل و حداکثر چند بار در ساعت انجام می‌شود.</string>
+    <string name="drawer_section_configure">پیکربندی</string>
+    <string name="drawer_section_app">برنامه</string>
+    <string name="automode_section_iran">ایران (IR)</string>
+    <string name="automode_iran_label">اتصال با نشانی IP ایران</string>
+    <string name="automode_iran_hint">برای دسترسی از خارج ایران به بانک‌ها، بیمه‌ها و برنامه‌های داخلی که نشانی خارجی را نمی‌پذیرند. حالت خودکار فقط سرورهایی را نگه می‌دارد که خروجی آن‌ها در ایران شناسایی شده و آزمون‌ها را گذرانده باشند.\n\nپیکربندی‌های ناامن، پراکسی‌های SOCKS و HTTP، ارتباط بدون رمزنگاری و تنظیمات بدون اعتبارسنجی گواهی پذیرفته نمی‌شوند.\n\nممکن است این اتصال به علت محدودیت ارتباط ایران با خارج کندتر باشد.</string>
+    <string name="automode_iran_active">فعال است. سایت‌های ایرانی از تونل عبور می‌کنند و فقط سرورهای ایران نگه داشته می‌شوند. اگر سرور ایرانی یافت نشود، برنامه اعلام می‌کند و پنهانی به کشور دیگری متصل نمی‌شود.</string>
+    <string name="automode_country_overridden">حالت ایران فعال است و این فیلترها اعمال نمی‌شوند. برای غیرفعال‌سازی، دوباره IR را لمس کنید.</string>
+    <string name="dashboard_scanning">در حال جست‌وجو</string>
+    <string name="acc_stop_scan">توقف جست‌وجو</string>
+    <string name="dashboard_testing">در حال آزمایش</string>
+    <string name="notice_dismiss">بستن</string>
+    <string name="dashboard_connecting_in">اتصال تا</string>
+    <string name="dashboard_next_connection">اتصال بعدی</string>
+    <string name="dashboard_next_connection_n">بعدی · %1$d/%2$d</string>
+    <string name="dashboard_reserve_exhausted">سرورهای ذخیره تمام شدند؛ در حال یافتن سرورهای تازه.</string>
+    <string name="stage_measuring">سنجش اینترنت شما</string>
+    <string name="stage_routing">یافتن مسیر</string>
+    <string name="stage_fetching">دریافت منابع</string>
+    <string name="stage_importing">خواندن سرورها</string>
+    <string name="stage_probing">بررسی پاسخ سرورها</string>
+    <string name="stage_tunneling">آزمایش تونل‌ها</string>
+    <string name="stage_measuring_servers">سنجش سرعت</string>
+    <string name="stage_done">انجام شد</string>
+    <string name="dashboard_line_speed">اینترنت شما</string>
+    <string name="dashboard_vpn_speed">از طریق فیلترشکن</string>
+</resources>
