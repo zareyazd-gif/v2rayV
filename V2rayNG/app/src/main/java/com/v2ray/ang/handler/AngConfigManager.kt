@@ -6,6 +6,8 @@ import android.text.TextUtils
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreConfigManager
+import com.v2ray.ang.automode.NestedSubscriptionResolver
+import kotlinx.coroutines.runBlocking
 import com.v2ray.ang.dto.SubscriptionUpdateResult
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -598,7 +600,19 @@ object AngConfigManager {
                 return SubscriptionUpdateResult(failureCount = 1)
             }
 
-            val count = parseConfigViaSub(configText, it.guid, false)
+            val expanded = runBlocking {
+                NestedSubscriptionResolver.resolve(url, configText, { child ->
+                    fetchNestedSubscription(child, timeoutMillis, preferProxy = !directOnly)
+                })
+            }
+            // Keep the last complete subscription if a child is temporarily unavailable.
+            if (expanded.incomplete && MmkvManager.decodeServerList(it.guid).isNotEmpty()) {
+                return SubscriptionUpdateResult(failureCount = 1)
+            }
+            var count = 0
+            for (body in expanded.leaves.values.distinct()) {
+                count += parseConfigViaSub(body, it.guid, append = count > 0)
+            }
             if (count > 0) {
                 it.subscription.lastUpdated = System.currentTimeMillis()
                 MmkvManager.encodeSubscription(it.guid, it.subscription)
@@ -660,6 +674,27 @@ object AngConfigManager {
      * @param append Whether to append the configurations.
      * @return The number of configurations parsed.
      */
+    fun importSubscriptionProfiles(server: String?, subid: String, append: Boolean): Int =
+        parseConfigViaSub(server, subid, append)
+
+    /** No inherited subscription credentials or custom headers on child requests. */
+    fun fetchNestedSubscription(url: String, timeoutMillis: Int, preferProxy: Boolean): String? {
+        if (preferProxy) {
+            val proxied = runCatching {
+                HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(
+                    url = url, timeout = timeoutMillis,
+                    httpPort = SettingsManager.getHttpPort(),
+                    proxyUsername = SettingsManager.getSocksUsername(),
+                    proxyPassword = SettingsManager.getSocksPassword()
+                ))
+            }.getOrNull()
+            if (!proxied.isNullOrBlank()) return proxied
+        }
+        return runCatching {
+            HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(url = url, timeout = timeoutMillis))
+        }.getOrNull()
+    }
+
     private fun parseConfigViaSub(server: String?, subid: String, append: Boolean): Int {
         var count = parseBatchConfig(Utils.decode(server), subid, append)
         if (count <= 0) {

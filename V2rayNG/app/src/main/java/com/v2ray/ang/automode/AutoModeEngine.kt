@@ -331,11 +331,15 @@ class AutoModeEngine(
             if (personalRun) {
                 report("Using your saved servers only; skipping public catalog.")
                 if (store.manualSourcesOnly) {
-                    sources = store.sources.filter { it.enabled }
-                    result.sourcesUsed = sources.size
-                    fetched = fetchPersonalSources(sources)
+                    val roots = store.sources.filter { it.enabled }
+                    val expanded = fetchPersonalSources(roots)
+                    fetched = expanded.first
+                    sources = fetched.keys.map { AutoModeSource(url = it) }
+                    result.sourcesUsed = roots.size
                     result.fetched = fetched.count { !it.value.failed }
                     reachedNetwork = result.fetched > 0
+                    report("Personal subscriptions: ${roots.size} root links, ${result.fetched} server lists.")
+                    if (expanded.second) report("Some nested sources could not be fetched or exceeded the safe limits.")
                 }
             } else {
                 proxy = resolveRoute(store)
@@ -414,7 +418,7 @@ class AutoModeEngine(
             // so a server that has since died loses its slot on its own.
             // Do not mix public reserve profiles into a personal-server run.
             val mayReusePersonal = personalRun && store.manualSourcesOnly && store.personalReserve &&
-                sources.isNotEmpty() && result.fetched == 0
+                store.sources.any { it.enabled } && result.fetched == 0
             val activeGuid = com.v2ray.ang.core.CoreServiceManager.getRunningServerGuid()
             val activeProfile = activeGuid?.let { MmkvManager.decodeServerConfig(it) }
             val activeRef = if (activeGuid != null && activeProfile != null &&
@@ -666,23 +670,35 @@ class AutoModeEngine(
     private fun storeManualSourcesOnly(): Boolean = AutoModeSourceManager.getStore().manualSourcesOnly
 
     /** Private subscription URLs go only to their specified hosts, not public catalog mirrors. */
-    private suspend fun fetchPersonalSources(sources: List<AutoModeSource>): Map<String, FetchResult> = coroutineScope {
+    private suspend fun fetchPersonalSources(sources: List<AutoModeSource>): Pair<Map<String, FetchResult>, Boolean> = coroutineScope {
+        // Four simultaneous downloads in total, including nested branches.
         val gate = Semaphore(4)
-        sources.map { source ->
+        suspend fun download(url: String): String? = gate.withPermit {
+            if (isStopped()) return@withPermit null
+            try {
+                AngConfigManager.fetchNestedSubscription(url, timeoutMillis = 5000,
+                    preferProxy = com.v2ray.ang.core.CoreServiceManager.isRunning())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val roots = sources.map { source ->
             async {
-                gate.withPermit {
-                    val body = try {
-                        HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(url = source.url, timeout = 5000))
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        ""
-                    }
-                    source.url to if (body.isBlank()) FetchResult("", null, true)
-                        else FetchResult(body, md5(body), false)
+                val body = download(source.url)
+                if (body.isNullOrBlank()) {
+                    NestedSubscriptionResolver.Result(emptyMap(), true)
+                } else {
+                    NestedSubscriptionResolver.resolve(source.url, body, ::download, stopped = ::isStopped)
                 }
             }
-        }.awaitAll().toMap()
+        }.awaitAll()
+        val leaves = linkedMapOf<String, FetchResult>()
+        roots.forEach { result ->
+            result.leaves.forEach { (url, body) -> leaves[url] = FetchResult(body, md5(body), false) }
+        }
+        leaves to roots.any { it.incomplete }
     }
 
     private suspend fun fetchSources(
@@ -755,10 +771,8 @@ class AutoModeEngine(
             }
 
             // append = false clears whatever the previous run left in this group.
-            val (_, subsImported) = AngConfigManager.importBatchConfig(payload, poolId, false)
-            if (subsImported > 0) {
-                LogUtil.w(AppConfig.TAG, "AutoMode: ${source.url} added $subsImported subscriptions unexpectedly")
-            }
+            // Import profiles only; never let a child link register another subscription.
+            AngConfigManager.importSubscriptionProfiles(payload, poolId, false)
 
             result[source.url] = loadGroup(poolId)
         }
