@@ -18,4 +18,13 @@ public class SecurityPrivacyTests
         Assert.DoesNotContain("example.com", result);
         Assert.DoesNotContain("abc", result);
     }
+    [Theory]
+    [InlineData("Authorization: Bearer private-value", "private-value")]
+    [InlineData("Cookie: session=first-secret; other=second-secret", "second-secret")]
+    [InlineData("{\"access_token\":\"json-secret\"}", "json-secret")]
+    [InlineData("api-key: secret-key", "secret-key")]
+    public void RedactsFullCredentials(string input, string secret)
+    {
+        Assert.DoesNotContain(secret, Logging.Redact(input));
+    }
 }
