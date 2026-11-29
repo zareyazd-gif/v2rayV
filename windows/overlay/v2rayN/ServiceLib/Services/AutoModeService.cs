@@ -215,6 +215,7 @@ public class AutoModeService
             // Champions from the previous run are re-tested rather than grandfathered,
             // so a server that has since died loses its slot on its own.
             var champions = await AppManager.Instance.ProfileItems(_topGroupId) ?? [];
+            if (usePublic) champions = champions.Where(IsPublicProfileSecure).ToList();
             var speedInput = MergeForSpeedTest(working, champions);
 
             if (speedInput.Count == 0)
@@ -410,7 +411,7 @@ public class AutoModeService
     /// </summary>
     private static List<ProfileItem> ApplyFilters(List<ProfileItem> candidates, AutoModeStore store)
     {
-        var filtered = candidates;
+        var filtered = store.UsePublicSources ? candidates.Where(IsPublicProfileSecure).ToList() : candidates;
 
         if (store.ProtocolFilter.Count > 0)
         {
@@ -436,6 +437,31 @@ public class AutoModeService
         }
 
         return filtered;
+    }
+
+    /// <summary>Conservative transport check for automatic public profiles, not a trust guarantee.</summary>
+    public static bool IsPublicProfileSecure(ProfileItem profile)
+    {
+        if (profile.GetAllowInsecure() || !string.IsNullOrWhiteSpace(profile.Cert)
+            || !string.IsNullOrWhiteSpace(profile.CertSha)) return false;
+        var tls = profile.StreamSecurity?.Trim().ToLowerInvariant() is "tls" or "reality";
+        var extra = profile.GetProtocolExtra();
+        static bool Aead(string? cipher, bool allowAuto)
+        {
+            var value = cipher?.Trim().ToLowerInvariant() ?? "";
+            return (allowAuto && value == "auto") || value is "aes-128-gcm" or "aes-256-gcm"
+                or "chacha20-poly1305" or "chacha20-ietf-poly1305" or "xchacha20-ietf-poly1305"
+                or "2022-blake3-aes-128-gcm" or "2022-blake3-aes-256-gcm" or "2022-blake3-chacha20-poly1305";
+        }
+        return profile.ConfigType switch
+        {
+            EConfigType.VLESS or EConfigType.Trojan => tls,
+            EConfigType.VMess => tls || Aead(extra.VmessSecurity, true),
+            EConfigType.Shadowsocks => Aead(extra.SsMethod, false),
+            EConfigType.Hysteria2 or EConfigType.TUIC or EConfigType.WireGuard => true,
+            EConfigType.Anytls or EConfigType.Naive => tls,
+            _ => false
+        };
     }
 
     private static readonly string[] _uriSchemes = [.. Global.ProtocolShares.Values];
