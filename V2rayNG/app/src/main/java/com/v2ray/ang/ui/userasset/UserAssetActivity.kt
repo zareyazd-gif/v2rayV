@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -54,6 +53,8 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.compose.AppDropdownMenuItems
+import com.v2ray.ang.ui.compose.EditableMenuLayout
+import com.v2ray.ang.ui.compose.LayoutEntry
 import com.v2ray.ang.ui.compose.AppTopBar
 import com.v2ray.ang.ui.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.compose.ItemDivider
@@ -329,14 +330,18 @@ fun UserAssetScreen(
                     modifier = Modifier.padding(16.dp)
                 )
             }
-            itemsIndexed(items = assets, key = { _, item -> "${item.guid}_$trigger" }) { _, item ->
-                UserAssetItem(
-                    item = item,
-                    extDir = extDir,
-                    onEdit = { onEditAsset(item.guid) },
-                    onDeleteClick = { deleteTargetGuid = item.guid }
-                )
-                ItemDivider()
+            item(key = "asset_display_layout") {
+                EditableMenuLayout("layout_user_assets", assets.map { item ->
+                    LayoutEntry(item.guid, R.string.title_user_asset_setting, content = {
+                        UserAssetItem(
+                            item = item,
+                            extDir = extDir,
+                            onEdit = { onEditAsset(item.guid) },
+                            onDeleteClick = { deleteTargetGuid = item.guid }
+                        )
+                        ItemDivider()
+                    }, customLabel = item.assetUrl.remarks)
+                })
             }
         }
     }
