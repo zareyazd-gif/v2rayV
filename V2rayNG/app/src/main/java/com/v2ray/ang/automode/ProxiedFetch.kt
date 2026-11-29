@@ -79,7 +79,10 @@ object ProxiedFetch {
             }
             val location = response.headers["location"] ?: return response
             current = try {
-                URI(current).resolve(location).toString()
+                val next = URI(current).resolve(location)
+                if (URI(current).scheme.equals("https", true) && !next.scheme.equals("https", true)) return null
+                if (next.rawUserInfo != null) return null
+                next.toString()
             } catch (_: Exception) {
                 return response
             }
@@ -99,6 +102,7 @@ object ProxiedFetch {
             return null
         }
 
+        if (uri.rawUserInfo != null || !(uri.scheme.equals("https", true) || uri.scheme.equals("http", true))) return null
         val https = uri.scheme.equals("https", ignoreCase = true)
         val host = uri.host ?: return null
         val port = if (uri.port > 0) uri.port else if (https) 443 else 80
@@ -117,7 +121,9 @@ object ProxiedFetch {
             val stream: Socket = if (https) {
                 (SSLSocketFactory.getDefault() as SSLSocketFactory)
                     .createSocket(socket, host, port, true).also { tls ->
-                        (tls as SSLSocket).startHandshake()
+                        val ssl = tls as SSLSocket
+                        ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                        ssl.startHandshake()
                     }
             } else {
                 socket

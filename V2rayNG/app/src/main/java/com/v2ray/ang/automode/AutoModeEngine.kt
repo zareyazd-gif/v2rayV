@@ -326,7 +326,7 @@ class AutoModeEngine(
             val saved = if (personalRun) {
                 report("Updating your saved subscriptions…")
                 AngConfigManager.updateConfigViaSubAll(timeoutMillis = 5000,
-                    directOnly = !com.v2ray.ang.core.CoreServiceManager.isRunning())
+                    directOnly = true)
                 applyFilters(loadPersonalServers(), store)
             } else emptyList()
             if (isStopped()) return@withContext cancelled(result)
@@ -344,10 +344,11 @@ class AutoModeEngine(
             }
             if (publicRun && !isStopped()) {
                 // Private URLs never go through the public mirror/catalog path.
+                val privateUrls = store.personalSources.map { it.url }.toSet() + personalLeafUrls +
+                    MmkvManager.decodeSubscriptions().map { it.subscription.url }
                 proxy = resolveRoute(store)
                 if (isStopped()) return@withContext cancelled(result)
-                reachedNetwork = refreshCatalog(store, proxy) || reachedNetwork
-                val privateUrls = store.personalSources.map { it.url }.toSet() + personalLeafUrls
+                reachedNetwork = refreshCatalog(store, proxy, privateUrls) || reachedNetwork
                 val sampled = AutoModeSourceManager.selectSources().filter { it.url !in privateUrls }
                 val curated = store.sources.firstOrNull {
                     it.enabled && it.url == AutoModeNetwork.DEFAULT_SOURCE_URL && it.url !in privateUrls
@@ -669,7 +670,7 @@ class AutoModeEngine(
      *         connection reach anything", which is what decides later whether a failed
      *         source fetch says anything about the source.
      */
-    private suspend fun refreshCatalog(store: AutoModeStore, proxy: AutoModeProxy?): Boolean =
+    private suspend fun refreshCatalog(store: AutoModeStore, proxy: AutoModeProxy?, privateUrls: Set<String>): Boolean =
         withContext(Dispatchers.IO) {
             // The bundle first, and unconditionally: it is one fetch to a host with a mirror
             // ladder, carrying a selection this device could not compute for itself. The
@@ -682,6 +683,7 @@ class AutoModeEngine(
 
             // Kept so a later run that cannot reach the network falls back on this rather
             // than on whatever was compiled into the APK.
+            if (url in privateUrls || !url.startsWith("https://", true)) return@withContext false
             val live = AutoModeNetwork.fetchText(url, proxy)
                 ?.also { AutoModeNetwork.cacheSubs(context, it) }
 
@@ -721,7 +723,7 @@ class AutoModeEngine(
             if (isStopped()) return@withPermit null
             try {
                 AngConfigManager.fetchNestedSubscription(url, timeoutMillis = 5000,
-                    preferProxy = com.v2ray.ang.core.CoreServiceManager.isRunning())
+                    preferProxy = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -757,7 +759,7 @@ class AutoModeEngine(
                         // Sampled rather than downloaded: a list of tens of millions of
                         // entries is read as a few random byte windows, so the cost of a
                         // run does not grow with the size of the source.
-                        val text = AutoModeNetwork.fetchSampled(source.url, proxy)
+                        val text = if (source.url.startsWith("https://", true)) AutoModeNetwork.fetchSampled(source.url, proxy) else null
 
                         if (text.isNullOrBlank()) {
                             FetchResult("", null, true)

@@ -150,7 +150,7 @@ object AutoModeNetwork {
      * exactly the user this feature exists for.
      */
     fun mirrorsFor(url: String, enabled: Boolean = mirrorsEnabled(), index: Int = mirrorIndex()): List<String> {
-        if (!enabled) return emptyList()
+        if (!enabled || url.contains('?') || url.contains('#')) return emptyList()
         val m = rawUrlRegex.find(url) ?: return emptyList()
         val (user, repo, ref, path) = m.destructured
         val mirror = MIRRORS.getOrNull(index) ?: MIRRORS.first()

@@ -558,31 +558,16 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
             }
-            LogUtil.i(AppConfig.TAG, url)
+            if (!url.startsWith("https://", ignoreCase = true)) return SubscriptionUpdateResult(failureCount = 1)
+            LogUtil.i(AppConfig.TAG, "Updating subscription over HTTPS")
             val userAgent = it.subscription.userAgent
             val requestHeaders = it.subscription.requestHeaders
             val proxyUsername = SettingsManager.getSocksUsername()
             val proxyPassword = SettingsManager.getSocksPassword()
 
             var usageHeader: String? = null
-            var configText = if (directOnly) "" else try {
-                val httpPort = SettingsManager.getHttpPort()
-                HttpUtil.getUrlContentWithUserAgent(
-                    UrlContentRequest(
-                        url = url,
-                        userAgent = userAgent,
-                        requestHeaders = requestHeaders,
-                        timeout = timeoutMillis,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    ),
-                    onSubscriptionHeader = { usageHeader = it }
-                )
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
-                ""
-            }
+            // Private subscriptions must not be sent through the current (possibly public) VPN server.
+            var configText = ""
             if (configText.isEmpty()) {
                 configText = try {
                     HttpUtil.getUrlContentWithUserAgent(
@@ -605,7 +590,7 @@ object AngConfigManager {
 
             val expanded = runBlocking {
                 NestedSubscriptionResolver.resolve(url, configText, { child ->
-                    fetchNestedSubscription(child, timeoutMillis, preferProxy = !directOnly)
+                    fetchNestedSubscription(child, timeoutMillis, preferProxy = false)
                 })
             }
             // Keep the last complete subscription if a child is temporarily unavailable.
@@ -683,17 +668,7 @@ object AngConfigManager {
 
     /** No inherited subscription credentials or custom headers on child requests. */
     fun fetchNestedSubscription(url: String, timeoutMillis: Int, preferProxy: Boolean): String? {
-        if (preferProxy) {
-            val proxied = runCatching {
-                HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(
-                    url = url, timeout = timeoutMillis,
-                    httpPort = SettingsManager.getHttpPort(),
-                    proxyUsername = SettingsManager.getSocksUsername(),
-                    proxyPassword = SettingsManager.getSocksPassword()
-                ))
-            }.getOrNull()
-            if (!proxied.isNullOrBlank()) return proxied
-        }
+        if (!url.startsWith("https://", ignoreCase = true)) return null
         return runCatching {
             HttpUtil.getUrlContentWithUserAgent(UrlContentRequest(url = url, timeout = timeoutMillis))
         }.getOrNull()

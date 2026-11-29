@@ -82,6 +82,16 @@ object LogUtil {
     private fun log(priority: Int, tag: String, message: String, throwable: Throwable? = null) {
         if (!isEnabled(priority)) return
 
+        val safeMessage = redact(message)
+        val safeError = throwable?.javaClass?.simpleName
+        Log.println(priority, tag, if (safeError == null) safeMessage else "$safeMessage ($safeError)")
+    }
+
+    internal fun redact(message: String): String = message
+        .replace(Regex("(?i)[a-z][a-z0-9+.-]*://[^\\s\\\"<>]+"), "[redacted-url]")
+        .replace(Regex("(?i)(authorization|cookie|password|token|uuid|secret)\\s*[:=]\\s*[^\\s,;]+"), "$1=[redacted]")
+
+    /*
         when {
             throwable == null -> Log.println(priority, tag, message)
             priority >= Log.ERROR -> Log.e(tag, message, throwable)
@@ -92,6 +102,7 @@ object LogUtil {
         }
     }
 
+    */
     fun d(tag: String = AppConfig.TAG, message: String) = log(Log.DEBUG, tag, message)
     fun i(tag: String = AppConfig.TAG, message: String) = log(Log.INFO, tag, message)
     fun w(tag: String = AppConfig.TAG, message: String) = log(Log.WARN, tag, message)

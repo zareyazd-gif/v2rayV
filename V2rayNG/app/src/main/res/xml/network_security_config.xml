@@ -3,9 +3,7 @@
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
-            <certificates
-                src="user"
-                tools:ignore="AcceptsUserCertificates" />
+            <!-- System trust anchors only; no user-installed interception CA. -->
         </trust-anchors>
     </base-config>
 </network-security-config>

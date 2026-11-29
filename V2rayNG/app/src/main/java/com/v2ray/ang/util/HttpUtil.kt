@@ -150,6 +150,7 @@ object HttpUtil {
 
         while (redirects++ < maxRedirects) {
             if (currentUrl == null) continue
+            if (!currentUrl.startsWith("https://", ignoreCase = true)) throw IOException("HTTPS required for subscriptions")
             val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
                 "v2rayNG/${BuildConfig.VERSION_NAME}"
@@ -167,7 +168,7 @@ object HttpUtil {
 
             val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
             for ((key, value) in headersMap) {
-                LogUtil.d(AppConfig.TAG, "Adding custom header: $key = $value")
+                // Never log custom headers: they may contain subscription credentials.
                 try {
                     requestBuilder.header(key, value)
                 } catch (_: IllegalArgumentException) {
@@ -185,7 +186,15 @@ object HttpUtil {
                         if (location.isNullOrEmpty()) {
                             throw IOException("Redirect location not found")
                         }
-                        currentUrl = resolveLocation(currentUrl, location)
+                        val oldOrigin = java.net.URI(currentUrl)
+                        val nextUrl = resolveLocation(currentUrl, location)
+                        val nextOrigin = nextUrl?.let { java.net.URI(it) }
+                        if (nextOrigin == null || !nextOrigin.scheme.equals("https", true) ||
+                            !oldOrigin.host.equals(nextOrigin.host, true) ||
+                            (if (oldOrigin.port == -1) 443 else oldOrigin.port) != (if (nextOrigin.port == -1) 443 else nextOrigin.port)) {
+                            throw IOException("Cross-origin or insecure subscription redirect blocked")
+                        }
+                        currentUrl = nextUrl
                         if (currentUrl.isNullOrEmpty()) {
                             throw IOException("Failed to resolve redirect location")
                         }
