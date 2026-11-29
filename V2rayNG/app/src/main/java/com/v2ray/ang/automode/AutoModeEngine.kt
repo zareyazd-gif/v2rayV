@@ -844,7 +844,11 @@ class AutoModeEngine(
      * still go through — most Iranian entries in a public list carry no flag at all.
      */
     private fun applyFilters(candidates: List<ServerRef>, store: AutoModeStore): List<ServerRef> {
-        var filtered = candidates
+        // Public sources are untrusted. Reject plaintext and disabled TLS verification
+        // before probing or selecting any automatically imported profile.
+        var filtered = if (AutoModeSourceManager.sourceMode().usePublic) {
+            candidates.filter { IranMode.isSecure(it.profile) }
+        } else candidates
 
         if (store.protocolFilter.isNotEmpty()) {
             val wanted = store.protocolFilter.map { it.uppercase() }.toSet()
