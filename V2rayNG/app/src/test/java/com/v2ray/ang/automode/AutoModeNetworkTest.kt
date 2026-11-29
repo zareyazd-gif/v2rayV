@@ -214,4 +214,18 @@ class AutoModeNetworkTest {
         assertEquals(2, links.size)
         assertTrue(links.all { it.startsWith("https://raw.githubusercontent.com/") })
     }
+    @Test
+    fun `automatic sources reject cleartext and credentials in authority`() {
+        assertEquals(emptyList<String>(), AutoModeNetwork.routes("http://example.com/list.txt", mirrors = emptyList()))
+        assertEquals(emptyList<String>(), AutoModeNetwork.routes("https://user:pass@example.com/list.txt", mirrors = emptyList()))
+        assertEquals(listOf(subsUrl), AutoModeNetwork.routes(subsUrl, mirrors = listOf("http://mirror.example/list.txt")))
+    }
+
+    @Test
+    fun `static mirror never substitutes a different repo or revision`() {
+        assertEquals(emptyList<String>(), AutoModeNetwork.mirrorsFor(
+            "https://raw.githubusercontent.com/other/repo/main/list.txt", enabled = true, index = 0))
+        assertEquals(emptyList<String>(), AutoModeNetwork.mirrorsFor(
+            "https://raw.githubusercontent.com/morpheusadam/v2ray-config/other/list.txt", enabled = true, index = 0))
+    }
 }
