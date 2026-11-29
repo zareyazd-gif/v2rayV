@@ -154,7 +154,20 @@ object AutoModeNetwork {
         val m = rawUrlRegex.find(url) ?: return emptyList()
         val (user, repo, ref, path) = m.destructured
         val mirror = MIRRORS.getOrNull(index) ?: MIRRORS.first()
+        // The static first-party mirror contains only this upstream repository/main.
+        // Rewriting other repositories or refs would retrieve a different file.
+        if (mirror == MIRRORS.first() &&
+            (user != "morpheusadam" || repo != "v2ray-config" || ref != "main")) return emptyList()
+
         return listOf(mirror.template(user, repo, ref, path))
+    }
+
+    internal fun isHttpsSource(url: String): Boolean = try {
+        val uri = java.net.URI(url)
+        uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() && uri.rawUserInfo == null
+    } catch (_: Exception) {
+        false
     }
 
     private fun mirrorsEnabled(): Boolean = try {
@@ -182,7 +195,9 @@ object AutoModeNetwork {
         preferred: Int = 0,
         mirrors: List<String> = mirrorsFor(url),
     ): List<String> {
-        val all = listOf(url) + mirrors
+        // All catalog, subscription and notice retrieval must use authenticated HTTPS.
+        if (!isHttpsSource(url)) return emptyList()
+        val all = listOf(url) + mirrors.filter(::isHttpsSource)
         if (preferred <= 0 || preferred >= all.size) {
             return all
         }
