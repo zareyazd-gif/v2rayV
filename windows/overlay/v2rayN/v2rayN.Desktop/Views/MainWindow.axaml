@@ -195,6 +195,14 @@
                                 <TextBlock x:Name="txtSourceMode" Foreground="#8A938C" Text="در حال خواندن تنظیمات" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
+                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
+                            <Expander Header="مرکز امنیت و حریم خصوصی" Foreground="#F2F5F2" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Foreground="#8A938C" TextWrapping="Wrap" Text="دریافت اشتراک با HTTPS و بدون پروکسی انجام می‌شود. اطلاعات محرمانه در گزارش‌های جدید تا حد امکان پنهان می‌شوند." />
+                                    <TextBlock Foreground="#F2F5F2" TextWrapping="Wrap" Text="سرورهای عمومی قابل اعتماد فرض نمی‌شوند. پروکسی سیستم همه برنامه‌ها را الزاماً پوشش نمی‌دهد. جلوگیری از نشت IP و DNS و قطع خودکار اینترنت هنوز تأیید نشده است." />
+                                </StackPanel>
+                            </Expander>
+                        </Border>
                         <Border x:Name="dashboardStatusCard" Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="20">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="9" VerticalAlignment="Center">
