@@ -89,7 +89,7 @@ object LogUtil {
 
     internal fun redact(message: String): String = message
         .replace(Regex("(?i)[a-z][a-z0-9+.-]*://[^\\s\\\"<>]+"), "[redacted-url]")
-        .replace(Regex("(?i)(authorization|cookie|password|token|uuid|secret)\\s*[:=].*"), "$1=[redacted]")
+        .replace(Regex("(?i)\\b(authorization|proxy-authorization|cookie|set-cookie|password|passwd|token|access_token|refresh_token|api[_-]?key|uuid|secret|private[_-]?key)\\b[\"']?[ \\t]*[:=][^\\r\\n]*"), "$1=[redacted]")
 
     fun d(tag: String = AppConfig.TAG, message: String) = log(Log.DEBUG, tag, message)
     fun i(tag: String = AppConfig.TAG, message: String) = log(Log.INFO, tag, message)
