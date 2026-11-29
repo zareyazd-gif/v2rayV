@@ -23,10 +23,15 @@ object AutoModeReserve {
 
     fun servers(): List<String> {
         val store = AutoModeSourceManager.getStore()
-        if (!reserveMatchesMode(store, AutoModeSourceManager.sourceMode())) return emptyList()
+        val mode = AutoModeSourceManager.sourceMode()
+        if (!reserveMatchesMode(store, mode)) return emptyList()
         val allowed = store.reserveEligibleGuids?.toSet()
         return MmkvManager.decodeServerList(AutoModeEngine.TOP_GROUP_ID)
-            .filter { (allowed == null || it in allowed) && MmkvManager.decodeServerConfig(it) != null }
+            .filter { guid ->
+                val profile = MmkvManager.decodeServerConfig(guid)
+                (allowed == null || guid in allowed) && profile != null &&
+                    (!mode.usePublic || IranMode.isSecure(profile))
+            }
     }
 
     private const val LAST_GOOD_GUID = "automode_last_verified_running_guid"
