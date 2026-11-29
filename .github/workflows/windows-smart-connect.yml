@@ -1,0 +1,56 @@
+name: Windows Smart Connect build
+on:
+  push:
+    branches: [windows-smart-connect]
+    paths: ['windows/**', '.github/workflows/windows-smart-connect.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: morpheusadam/v2rayN-Pro-Max
+          ref: 5f40d368d60ce552345af452df82acd0948bdafc
+          path: desktop-upstream
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Apply versioned desktop changes
+        shell: pwsh
+        run: |
+          Copy-Item windows/overlay/* desktop-upstream/ -Recurse -Force
+      - name: Run unit tests
+        working-directory: desktop-upstream/v2rayN
+        run: dotnet test ServiceLib.Tests/ServiceLib.Tests.csproj -c Release
+      - name: Publish Windows x64
+        working-directory: desktop-upstream/v2rayN
+        run: dotnet publish v2rayN.Desktop/v2rayN.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o ../../windows-publish
+      - name: Package verified upstream proxy cores
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://github.com/morpheusadam/v2rayN-Pro-Max/releases/download/v1.0.1/v2rayN-Pro-Max-windows-64.zip'
+          Invoke-WebRequest $url -OutFile base.zip
+          $actual = (Get-FileHash base.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne 'ef321772a7ef90e4a858743f63cf99807547e25a7d1a4fad0a72a126c47670cc') { throw 'Core archive checksum mismatch' }
+          Expand-Archive base.zip base
+          $exe = Get-ChildItem base -Filter v2rayN.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'Base payload missing executable' }
+          Copy-Item (Join-Path $exe.Directory.FullName bin) windows-publish/bin -Recurse -Force
+          Copy-Item desktop-upstream/sub.example.txt windows-publish/
+          Copy-Item desktop-upstream/LICENSE windows-publish/LICENSE-upstream.txt
+          Copy-Item windows/README.fa.txt windows-publish/
+          foreach ($file in @('v2rayN.exe','bin/xray/xray.exe','bin/sing_box/sing-box.exe','bin/mihomo/mihomo.exe')) {
+            if (!(Test-Path "windows-publish/$file")) { throw "Missing $file" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smart-connect-windows-x64
+          path: windows-publish/
+          if-no-files-found: error
