@@ -50,5 +50,5 @@ public class Logging
 
     public static string Redact(string? text) => System.Text.RegularExpressions.Regex.Replace(
         System.Text.RegularExpressions.Regex.Replace(text ?? "", @"(?i)[a-z][a-z0-9+.-]*://[^\s""<>]+", "[redacted-url]"),
-        @"(?i)(authorization|cookie|password|token|uuid|secret)\s*[:=]\s*[^\s,;]+", "$1=[redacted]");
+        @"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|password|passwd|token|access_token|refresh_token|api[_-]?key|uuid|secret|private[_-]?key)\b[""']?[ \t]*[:=][^\r\n]*", "$1=[redacted]");
 }
