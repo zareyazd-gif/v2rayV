@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 
-data class LayoutEntry(val id: String, val labelRes: Int, val content: @Composable () -> Unit)
+data class LayoutEntry(val id: String, val labelRes: Int, val content: @Composable () -> Unit, val customLabel: String? = null)
 
 /** Display-only order: preference values and operational data are never moved. */
 @Composable
@@ -64,7 +64,7 @@ fun EditableMenuLayout(storageKey: String, entries: List<LayoutEntry>) {
                     val down = stringResource(R.string.menu_layout_down)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "↕ " + stringResource(entry.labelRes),
+                            "↕ " + (entry.customLabel ?: stringResource(entry.labelRes)),
                             Modifier.weight(1f).padding(12.dp).pointerInput(id) {
                                 var dy = 0f
                                 val step = 48.dp.toPx()
