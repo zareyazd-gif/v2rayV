@@ -1,0 +1,6 @@
+<resources>
+    <string name="security_center_title">Security and privacy</string>
+    <string name="security_center_body">Subscription downloads use HTTPS. Cloud backup is disabled. Public servers can still observe your IP address and traffic metadata; do not treat them as anonymous or trusted.\n\nFor Android system-level protection, open VPN settings, select this app, enable Always-on VPN and Block connections without VPN if available. This can prevent direct traffic but may conflict with split tunneling. The app does not enable these settings automatically or verify leak protection.</string>
+    <string name="security_center_system">Open Android VPN settings</string>
+    <string name="security_center_unavailable">VPN settings are not available on this device.</string>
+</resources>
