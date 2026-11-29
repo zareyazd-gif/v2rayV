@@ -16,13 +16,17 @@ import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
 
 @Composable
-fun SecurityCenterSettings() {
+fun SecurityCenterSettings(initiallyOpen: Boolean = false, onClosed: () -> Unit = {}) {
     val context = LocalContext.current
-    var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text(stringResource(R.string.security_center_title)) }
+    var open by rememberSaveable { mutableStateOf(initiallyOpen) }
+    fun close() {
+        open = false
+        onClosed()
+    }
+    if (!initiallyOpen) TextButton(onClick = { open = true }) { Text(stringResource(R.string.security_center_title)) }
     if (open) {
         AlertDialog(
-            onDismissRequest = { open = false },
+            onDismissRequest = { close() },
             title = { Text(stringResource(R.string.security_center_title)) },
             text = { Text(stringResource(R.string.security_center_body)) },
             confirmButton = {
@@ -32,11 +36,11 @@ fun SecurityCenterSettings() {
                     } catch (_: Exception) {
                         Toast.makeText(context, R.string.security_center_unavailable, Toast.LENGTH_LONG).show()
                     }
-                    open = false
+                    close()
                 }) { Text(stringResource(R.string.security_center_system)) }
             },
             dismissButton = {
-                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
+                TextButton(onClick = { close() }) { Text(stringResource(android.R.string.cancel)) }
             }
         )
     }

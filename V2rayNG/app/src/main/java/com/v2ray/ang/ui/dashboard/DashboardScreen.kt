@@ -10,21 +10,28 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
 import com.v2ray.ang.automode.AutoModeSourceMode
+import com.v2ray.ang.ui.settings.SecurityCenterSettings
+import com.v2ray.ang.util.Utils
 
 
 /**
@@ -55,6 +64,7 @@ fun DashboardScreen(
     onNextConnection: () -> Unit,
     onAutoModeSettings: () -> Unit,
     onOpenServers: () -> Unit,
+    onOpenSplitTunnel: () -> Unit,
     onOpenMenu: () -> Unit,
     onNoticeAction: () -> Unit = {},
     onNoticeDismiss: () -> Unit = {},
@@ -64,6 +74,26 @@ fun DashboardScreen(
     // leaving it two-state meant a run repainted two small elements violet inside a page
     // that was still entirely red. By pixel area the state barely changed, and the screen
     // went on reading as "disconnected, something is wrong".
+    val context = LocalContext.current
+    var securityOpen by rememberSaveable { mutableStateOf(false) }
+    var providerOpen by rememberSaveable { mutableStateOf(false) }
+    if (securityOpen) SecurityCenterSettings(initiallyOpen = true, onClosed = { securityOpen = false })
+    if (providerOpen) {
+        AlertDialog(
+            onDismissRequest = { providerOpen = false },
+            title = { Text(stringResource(R.string.dashboard_provider)) },
+            text = { Text(stringResource(R.string.dashboard_provider_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    providerOpen = false
+                    Utils.openUri(context, "https://protonvpn.com/support/wireguard-configurations")
+                }) { Text(stringResource(R.string.dashboard_provider_open)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { providerOpen = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
+    }
     val accent = when {
         state.connected -> Securo.Green
         autoModeRunning -> Securo.Violet
@@ -112,12 +142,19 @@ fun DashboardScreen(
                         tint = Securo.TextPrimary,
                     )
                 }
-                // The server's name used to sit here. It is whatever the subscription that
-                // published the server chose to call it, and public lists overwhelmingly
-                // choose an advert — a channel to join, a site to visit — so the app's own
-                // header was carrying someone else's marketing. Nothing on this screen
-                // depended on it: the flag on THROUGH VPN already says where the traffic
-                // leaves, and the reserve position is on the Auto Mode card.
+                Text(
+                    text = stringResource(R.string.dashboard_hub_title),
+                    color = Securo.TextPrimary,
+                    fontSize = 20.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onAutoModeSettings) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_settings_24dp),
+                        contentDescription = stringResource(R.string.dashboard_source_edit),
+                        tint = Securo.TextPrimary,
+                    )
+                }
             }
 
             SecuroCard(modifier = Modifier.fillMaxWidth()) {
@@ -148,9 +185,6 @@ fun DashboardScreen(
                         color = if (state.connected && activeSource in listOf("PERSONAL", "PUBLIC")) Securo.Green else Securo.TextSecondary,
                         style = Securo.Unit,
                     )
-                    TextButton(onClick = onAutoModeSettings) {
-                        Text(stringResource(R.string.dashboard_source_edit), color = Securo.TextSecondary)
-                    }
                 }
             }
 
@@ -161,6 +195,13 @@ fun DashboardScreen(
                 // one control the user actually pressed ignored it.
                 working = autoModeRunning,
                 onTogglePower = onTogglePower,
+            )
+
+            DashboardQuickActions(
+                onOpenServers = onOpenServers,
+                onOpenSplitTunnel = onOpenSplitTunnel,
+                onSecurity = { securityOpen = true },
+                onProvider = { providerOpen = true },
             )
 
             // Live rates. While a test is running the tunnel's own counters read zero —
@@ -264,6 +305,28 @@ fun DashboardScreen(
             }
 
             Spacer(Modifier.navigationBarsPadding())
+        }
+    }
+}
+
+@Composable
+private fun DashboardQuickActions(
+    onOpenServers: () -> Unit,
+    onOpenSplitTunnel: () -> Unit,
+    onSecurity: () -> Unit,
+    onProvider: () -> Unit,
+) {
+    SecuroCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecuroLabel(stringResource(R.string.dashboard_quick_title))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecuroPillButton(stringResource(R.string.dashboard_quick_servers), onOpenServers, Modifier.weight(1f).heightIn(min = 44.dp))
+                SecuroPillButton(stringResource(R.string.dashboard_quick_routing), onOpenSplitTunnel, Modifier.weight(1f).heightIn(min = 44.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecuroPillButton(stringResource(R.string.dashboard_quick_security), onSecurity, Modifier.weight(1f).heightIn(min = 44.dp))
+                SecuroPillButton(stringResource(R.string.dashboard_provider), onProvider, Modifier.weight(1f).heightIn(min = 44.dp))
+            }
         }
     }
 }

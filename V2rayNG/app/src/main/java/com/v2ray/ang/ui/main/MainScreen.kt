@@ -139,6 +139,7 @@ fun MainScreen(
                 onNextConnection = { mainViewModel.nextConnection() },
                 onAutoModeSettings = { onNavigate(MainDestination.AutoMode) },
                 onOpenServers = { showServers = true },
+                onOpenSplitTunnel = { onNavigate(MainDestination.SplitTunnel) },
                 onNoticeAction = { mainViewModel.onNoticeAction() },
                 onNoticeDismiss = { mainViewModel.dismissNotice() },
                 onOpenMenu = { rootScope.launch { rootDrawerState.open() } },

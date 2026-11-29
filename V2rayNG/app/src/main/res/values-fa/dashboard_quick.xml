@@ -1,0 +1,10 @@
+<resources>
+    <string name="dashboard_hub_title">اتصال هوشمند</string>
+    <string name="dashboard_quick_title">دسترسی سریع</string>
+    <string name="dashboard_quick_servers">فهرست سرورها</string>
+    <string name="dashboard_quick_routing">دسترسی برنامه‌ها و سایت‌ها</string>
+    <string name="dashboard_quick_security">امنیت و حریم خصوصی</string>
+    <string name="dashboard_provider">سرویس رایگان معتبر</string>
+    <string name="dashboard_provider_open">باز کردن راهنمای پروتون</string>
+    <string name="dashboard_provider_body">Proton VPN Free فایل WireGuard مخصوص حساب شما را ارائه می‌دهد. این دکمه فقط راهنمای رسمی را باز می‌کند و اتصال یا تنظیمات را تغییر نمی‌دهد. کلید خصوصی را به اشتراک نگذارید.</string>
+</resources>

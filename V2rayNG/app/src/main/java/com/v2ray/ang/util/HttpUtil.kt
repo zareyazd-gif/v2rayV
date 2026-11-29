@@ -5,6 +5,7 @@ import com.v2ray.ang.AppConfig.LOOPBACK
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.dto.UrlContentRequest
 import okhttp3.Credentials
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -13,7 +14,6 @@ import java.net.IDN
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.MalformedURLException
 import java.net.Proxy
 import java.net.URI
 import java.net.URL
@@ -144,14 +144,16 @@ object HttpUtil {
      */
     @Throws(IOException::class)
     fun getUrlContentWithUserAgent(request: UrlContentRequest, onSubscriptionHeader: ((String?) -> Unit)? = null): String {
-        var currentUrl = request.url
+        val originUrl = request.url ?: throw IOException("Subscription URL missing")
+        val origin = originUrl.toHttpUrlOrNull() ?: throw IOException("Invalid subscription URL")
+        if (!origin.isHttps) throw IOException("HTTPS required for subscriptions")
+        var currentUrl = origin
         var redirects = 0
         val maxRedirects = 3
+        val maxBytes = 24L * 1024 * 1024
+        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
 
         while (redirects++ < maxRedirects) {
-            if (currentUrl == null) continue
-            if (!currentUrl.startsWith("https://", ignoreCase = true)) throw IOException("HTTPS required for subscriptions")
-            val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
                 "v2rayNG/${BuildConfig.VERSION_NAME}"
             } else {
@@ -163,7 +165,7 @@ object HttpUtil {
                 .header("User-agent", finalUserAgent)
                 .header("Connection", "close")
 
-            applyEmbeddedBasicAuthHeader(currentUrl, requestBuilder)
+            applyEmbeddedBasicAuthHeader(originUrl, requestBuilder)
 
 
             val headersMap = JsonUtil.parseHeadersToMap(request.requestHeaders)
@@ -186,23 +188,22 @@ object HttpUtil {
                         if (location.isNullOrEmpty()) {
                             throw IOException("Redirect location not found")
                         }
-                        val oldOrigin = java.net.URI(currentUrl)
-                        val nextUrl = resolveLocation(currentUrl, location)
-                        val nextOrigin = nextUrl?.let { java.net.URI(it) }
-                        if (nextOrigin == null || !nextOrigin.scheme.equals("https", true) ||
-                            !oldOrigin.host.equals(nextOrigin.host, true) ||
-                            (if (oldOrigin.port == -1) 443 else oldOrigin.port) != (if (nextOrigin.port == -1) 443 else nextOrigin.port)) {
-                            throw IOException("Cross-origin or insecure subscription redirect blocked")
+                        val nextUrl = currentUrl.resolve(location)
+                            ?: throw IOException("Invalid subscription redirect")
+                        if (!isAllowedSubscriptionRedirect(originUrl, nextUrl.toString())) {
+                            throw IOException("Cross-origin or unsafe subscription redirect blocked")
                         }
                         currentUrl = nextUrl
-                        if (currentUrl.isNullOrEmpty()) {
-                            throw IOException("Failed to resolve redirect location")
-                        }
                         continue
                     }
 
                     response.isSuccessful -> {
-                        val body = response.body?.string() ?: ""
+                        val responseBody = response.body
+                        if (responseBody != null &&
+                            (responseBody.contentLength() > maxBytes || responseBody.source().request(maxBytes + 1))) {
+                            throw IOException("Subscription response exceeds size limit")
+                        }
+                        val body = responseBody?.string() ?: ""
                         onSubscriptionHeader?.invoke(response.headers.values("Subscription-Userinfo").singleOrNull())
                         return body
                     }
@@ -214,6 +215,14 @@ object HttpUtil {
             }
         }
         throw IOException("Too many redirects")
+    }
+
+    internal fun isAllowedSubscriptionRedirect(originalUrl: String, nextUrl: String): Boolean {
+        val original = originalUrl.toHttpUrlOrNull() ?: return false
+        val next = nextUrl.toHttpUrlOrNull() ?: return false
+        return original.isHttps && next.isHttps && original.host == next.host && original.port == next.port &&
+            ((next.encodedUsername.isEmpty() && next.encodedPassword.isEmpty()) ||
+                (next.encodedUsername == original.encodedUsername && next.encodedPassword == original.encodedPassword))
     }
 
     private fun applyEmbeddedBasicAuthHeader(rawUrl: String, requestBuilder: Request.Builder) {
@@ -259,25 +268,6 @@ object HttpUtil {
         }
 
         return builder.build()
-    }
-
-    private fun resolveLocation(baseUrl: String, raw: String): String? {
-        return try {
-            val locUri = URI(raw)
-            val baseUri = URI(baseUrl)
-            val resolved = if (locUri.isAbsolute) locUri else baseUri.resolve(locUri)
-            resolved.toURL().toString()
-        } catch (_: Exception) {
-            try {
-                URL(raw).toString()
-            } catch (_: MalformedURLException) {
-                try {
-                    URL(URL(baseUrl), raw).toString()
-                } catch (_: MalformedURLException) {
-                    null
-                }
-            }
-        }
     }
 
     fun downloadToFile(

@@ -1,0 +1,10 @@
+<resources>
+    <string name="dashboard_hub_title">Smart Connect</string>
+    <string name="dashboard_quick_title">Quick actions</string>
+    <string name="dashboard_quick_servers">Server list</string>
+    <string name="dashboard_quick_routing">App and site access</string>
+    <string name="dashboard_quick_security">Privacy and security</string>
+    <string name="dashboard_provider">Trusted free VPN</string>
+    <string name="dashboard_provider_open">Open Proton guide</string>
+    <string name="dashboard_provider_body">Proton VPN Free provides an account-specific WireGuard configuration. This link opens the official guide. It does not connect, download a config, or change your settings. Never share your private key.</string>
+</resources>
