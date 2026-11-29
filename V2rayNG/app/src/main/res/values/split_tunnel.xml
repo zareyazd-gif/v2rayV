@@ -13,4 +13,13 @@
     <string name="split_tunnel_visibility">Only apps visible to Android can be listed.</string>
     <string name="split_tunnel_saved">Saved. Reconnect to apply.</string>
     <string name="split_tunnel_invalid">Saved policy is invalid. Choose a new policy.</string>
+    <string name="split_site_title">Website access</string>
+    <string name="split_site_off">Disabled (keep normal routing)</string>
+    <string name="split_site_include">Only selected sites through VPN</string>
+    <string name="split_site_exclude">All sites except selected sites through VPN</string>
+    <string name="split_site_addresses">Website addresses, one per line</string>
+    <string name="split_site_hint">Enter domains or URLs; only the host and its subdomains are matched. Paths are not supported. Set apps to All. Sites using other domains or hidden hostnames may need extra rules.</string>
+    <string name="split_site_invalid">Enter at least one valid domain or HTTP(S) address.</string>
+    <string name="split_site_conflict">Website mode requires All apps and a nonempty website list.</string>
+    <string name="split_site_custom">Website routing is unsupported for custom raw configurations.</string>
 </resources>

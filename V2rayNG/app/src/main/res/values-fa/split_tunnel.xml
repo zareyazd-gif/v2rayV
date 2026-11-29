@@ -13,4 +13,13 @@
     <string name="split_tunnel_visibility">فقط برنامه‌های قابل مشاهده برای اندروید در فهرست قرار می‌گیرند.</string>
     <string name="split_tunnel_saved">ذخیره شد؛ برای اعمال، دوباره متصل شوید.</string>
     <string name="split_tunnel_invalid">تنظیمات ذخیره‌شده نامعتبر است؛ حالت جدید را انتخاب کنید.</string>
+    <string name="split_site_title">مدیریت دسترسی سایت‌ها</string>
+    <string name="split_site_off">غیرفعال (مسیر عادی برنامه)</string>
+    <string name="split_site_include">فقط سایت‌های انتخابی با فیلترشکن</string>
+    <string name="split_site_exclude">همه به‌جز سایت‌های انتخابی با فیلترشکن</string>
+    <string name="split_site_addresses">آدرس سایت‌ها، هر خط یک آدرس</string>
+    <string name="split_site_hint">نام دامنه یا لینک وارد کنید؛ دامنه و زیردامنه‌های آن لحاظ می‌شوند، نه مسیر صفحات. حالت برنامه‌ها را روی همه بگذارید. بعضی سایت‌ها به دامنه‌های اضافی نیاز دارند.</string>
+    <string name="split_site_invalid">حداقل یک دامنه یا آدرس معتبر وارد کنید.</string>
+    <string name="split_site_conflict">برای مدیریت سایت‌ها، حالت همه برنامه‌ها و فهرست سایت معتبر لازم است.</string>
+    <string name="split_site_custom">مدیریت سایت‌ها برای کانفیگ خام سفارشی پشتیبانی نمی‌شود.</string>
 </resources>

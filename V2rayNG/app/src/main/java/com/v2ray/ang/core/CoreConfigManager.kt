@@ -10,6 +10,7 @@ import com.v2ray.ang.dto.CoreConfigContext
 import com.v2ray.ang.dto.V2rayConfig
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.automode.IranMode
+import com.v2ray.ang.automode.SplitTunnelPolicy
 import com.v2ray.ang.dto.entities.RulesetItem
 import com.v2ray.ang.enums.BalancerStrategyType
 import com.v2ray.ang.enums.CoreResolvedType
@@ -40,10 +41,14 @@ object CoreConfigManager {
                     guid = guid,
                     errorMessage = "Failed to build config context"
                 )
+            val policy = SplitTunnelPolicy.decode(MmkvManager.decodeSettingsString(SplitTunnelPolicy.KEY))
+                ?: error(context.getString(com.v2ray.ang.R.string.split_tunnel_invalid))
+            require(policy.validSelection) { context.getString(com.v2ray.ang.R.string.split_site_conflict) }
             if (configContext.isCustom) {
+                require(policy.siteMode == SplitTunnelPolicy.Mode.ALL) { context.getString(com.v2ray.ang.R.string.split_site_custom) }
                 return buildV2rayCustomConfig(configContext)
             }
-            return toConfigResult(configContext, buildUnifiedConfig(configContext))
+            return toConfigResult(configContext, buildUnifiedConfig(configContext, policy))
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to get V2ray config", e)
             return ConfigResult(
@@ -163,7 +168,7 @@ object CoreConfigManager {
      * The analyzed outbound plan is consumed in order and converted to concrete
      * outbounds before routing, DNS, and runtime extras are assembled.
      */
-    private fun buildUnifiedConfig(configContext: CoreConfigContext): V2rayConfig {
+    private fun buildUnifiedConfig(configContext: CoreConfigContext, policy: SplitTunnelPolicy = SplitTunnelPolicy()): V2rayConfig {
         require(configContext.resolvedOutbounds.isNotEmpty()) { "resolvedOutbounds must not be empty for a non-CUSTOM context" }
         val primaryResolvedOutbound = configContext.resolvedOutbounds.first()
 
@@ -172,6 +177,14 @@ object CoreConfigManager {
         v2rayConfig.remarks = primaryResolvedOutbound.profile.remarks
 
         configureInbounds(v2rayConfig)
+        if (policy.siteMode != SplitTunnelPolicy.Mode.ALL) {
+            v2rayConfig.inbounds.filter { it.protocol in listOf("socks", "http", "tun", "mixed") }.forEach { inbound ->
+                val sniff = inbound.sniffing ?: V2rayConfig.InboundBean.SniffingBean(true, arrayListOf())
+                sniff.enabled = true
+                listOf("http", "tls", "quic").forEach { if (it !in sniff.destOverride) sniff.destOverride.add(it) }
+                inbound.sniffing = sniff
+            }
+        }
 
         if (v2rayConfig.outbounds.isNotEmpty()) {
             v2rayConfig.outbounds.removeAt(0)
@@ -194,9 +207,13 @@ object CoreConfigManager {
         }
 
         // User routing rules (policyGroupBalancerTags rewrites TAG_PROXY→balancer when main is POLICYGROUP).
-        configureRouting(configContext, v2rayConfig, policyGroupBalancerTags)
+        configureRouting(configContext, v2rayConfig, policyGroupBalancerTags, policy)
         configureFakeDns(v2rayConfig)
-        configureDns(configContext, v2rayConfig, policyGroupBalancerTags)
+        val dnsContext = if (policy.siteMode == SplitTunnelPolicy.Mode.ALL) configContext else
+            configContext.copy(routingDomainRules = configContext.routingDomainRules.filter { it.outboundTag == AppConfig.TAG_BLOCKED } +
+                CoreConfigContext.RoutingDomainRule(policy.activeSites.map { "domain:$it" },
+                    if (policy.siteMode == SplitTunnelPolicy.Mode.INCLUDE) AppConfig.TAG_PROXY else AppConfig.TAG_DIRECT))
+        configureDns(dnsContext, v2rayConfig, policyGroupBalancerTags)
         configureLocalDns(configContext, v2rayConfig)
         configureRootModeDns(v2rayConfig)
 
@@ -1166,7 +1183,8 @@ object CoreConfigManager {
     private fun configureRouting(
         configContext: CoreConfigContext,
         v2rayConfig: V2rayConfig,
-        policyGroupBalancerTags: Map<String, String>
+        policyGroupBalancerTags: Map<String, String>,
+        policy: SplitTunnelPolicy = SplitTunnelPolicy()
     ) {
 
         v2rayConfig.routing.domainStrategy =
@@ -1174,9 +1192,26 @@ object CoreConfigManager {
                 ?: "AsIs"
 
         val rulesetItems = MmkvManager.decodeRoutingRulesets()
-        rulesetItems?.forEach { key ->
-            appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
+        if (policy.siteMode == SplitTunnelPolicy.Mode.ALL) {
+            rulesetItems?.forEach { key -> appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags) }
+            return
         }
+        // Keep explicit blocking rules and built-in system/DNS protections.
+        rulesetItems?.filter { it.outboundTag == AppConfig.TAG_BLOCKED }?.forEach {
+            appendRoutingUserRule(configContext, it, v2rayConfig, policyGroupBalancerTags)
+        }
+        val inboundTags = v2rayConfig.inbounds.filter { it.protocol in listOf("socks", "http", "tun", "mixed") }.map { it.tag }
+        require(inboundTags.isNotEmpty()) { "No supported traffic inbound" }
+        val proxyBalancer = policyGroupBalancerTags[AppConfig.TAG_PROXY]
+        fun rule(proxy: Boolean, domains: List<String>? = null) = V2rayConfig.RoutingBean.RulesBean(
+            domain = domains, inboundTag = inboundTags,
+            network = "tcp,udp",
+            outboundTag = if (!proxy) AppConfig.TAG_DIRECT else if (proxyBalancer == null) AppConfig.TAG_PROXY else null,
+            balancerTag = if (proxy) proxyBalancer else null,
+        )
+        val include = policy.siteMode == SplitTunnelPolicy.Mode.INCLUDE
+        v2rayConfig.routing.rules.add(rule(include, policy.activeSites.map { "domain:$it" }))
+        v2rayConfig.routing.rules.add(rule(!include))
     }
 
     /**
