@@ -12,6 +12,13 @@ public class SecurityPrivacyTests
         Assert.False(PrivateSubscriptionDownload.SameOrigin(origin, new Uri("https://other.example/next")));
         Assert.False(PrivateSubscriptionDownload.SameOrigin(origin, new Uri("https://example.com:8443/next")));
     }
+    [Fact] public void SameOriginRedirectCannotChangeEmbeddedCredentials()
+    {
+        var origin = new Uri("https://user:secret@example.com/sub");
+        Assert.True(PrivateSubscriptionDownload.IsAllowedRedirect(origin, new Uri("https://example.com/next")));
+        Assert.True(PrivateSubscriptionDownload.IsAllowedRedirect(origin, new Uri("https://user:secret@example.com/next")));
+        Assert.False(PrivateSubscriptionDownload.IsAllowedRedirect(origin, new Uri("https://other:secret@example.com/next")));
+    }
     [Fact] public void RedactsUrlsAndSecrets()
     {
         var result = Logging.Redact("https://example.com/private?token=secret password=abc");

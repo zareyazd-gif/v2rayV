@@ -52,6 +52,24 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         btnPublicMode.Click += async (_, _) => await SetSourceMode(true);
         btnDashboardScan.Click += async (_, _) => { if (ViewModel != null) await ViewModel.AutoModeRun(); };
         btnDashboardRouting.Click += (_, _) => menuRoutingSetting.Command?.Execute(null);
+        btnDashboardSecurity.Click += (_, _) =>
+        {
+            dashboardSecurity.IsExpanded = !dashboardSecurity.IsExpanded;
+            if (dashboardSecurity.IsExpanded) dashboardSecurity.BringIntoView();
+        };
+        btnDashboardProvider.Click += async (_, _) =>
+        {
+            if (await UI.ShowYesNo("راهنمای رسمی Proton VPN Free باز می‌شود. این کار فایلی وارد نمی‌کند و اتصال را تغییر نمی‌دهد. ادامه می‌دهید؟") != ButtonResult.Yes) return;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                    "https://protonvpn.com/support/wireguard-configurations") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Logging.SaveLog("Unable to open official VPN documentation: " + ex.GetType().Name);
+            }
+        };
         btnDashboardPower.Click += async (_, _) =>
         {
             if (ViewModel == null) return;

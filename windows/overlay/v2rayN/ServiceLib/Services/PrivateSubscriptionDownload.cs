@@ -12,6 +12,9 @@ public static class PrivateSubscriptionDownload
         IsSecure(original) && IsSecure(next) &&
         original.IdnHost.Equals(next.IdnHost, StringComparison.OrdinalIgnoreCase) && original.Port == next.Port;
 
+    public static bool IsAllowedRedirect(Uri original, Uri next) =>
+        SameOrigin(original, next) && (string.IsNullOrEmpty(next.UserInfo) || next.UserInfo == original.UserInfo);
+
     public static async Task<string?> GetAsync(string url, string? userAgent)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var original) || !IsSecure(original)) return null;
@@ -32,8 +35,7 @@ public static class PrivateSubscriptionDownload
                 if ((int)response.StatusCode is >= 300 and < 400)
                 {
                     var location = response.Headers.Location;
-                    if (location == null || !Uri.TryCreate(current, location, out var next) || !SameOrigin(original, next) ||
-                        (!string.IsNullOrEmpty(next.UserInfo) && next.UserInfo != original.UserInfo)) return null;
+                    if (location == null || !Uri.TryCreate(current, location, out var next) || !IsAllowedRedirect(original, next)) return null;
                     current = next;
                     continue;
                 }

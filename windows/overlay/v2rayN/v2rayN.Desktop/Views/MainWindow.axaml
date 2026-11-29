@@ -195,14 +195,6 @@
                                 <TextBlock x:Name="txtSourceMode" Foreground="#8A938C" Text="در حال خواندن تنظیمات" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
-                            <Expander Header="مرکز امنیت و حریم خصوصی" Foreground="#F2F5F2" HorizontalAlignment="Stretch">
-                                <StackPanel Spacing="8">
-                                    <TextBlock Foreground="#8A938C" TextWrapping="Wrap" Text="دریافت اشتراک با HTTPS و بدون پروکسی انجام می‌شود. اطلاعات محرمانه در گزارش‌های جدید تا حد امکان پنهان می‌شوند." />
-                                    <TextBlock Foreground="#F2F5F2" TextWrapping="Wrap" Text="سرورهای عمومی قابل اعتماد فرض نمی‌شوند. پروکسی سیستم همه برنامه‌ها را الزاماً پوشش نمی‌دهد. جلوگیری از نشت IP و DNS و قطع خودکار اینترنت هنوز تأیید نشده است." />
-                                </StackPanel>
-                            </Expander>
-                        </Border>
                         <Border x:Name="dashboardStatusCard" Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="20">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="9" VerticalAlignment="Center">
@@ -211,10 +203,29 @@
                                     <TextBlock x:Name="txtDashboardServer" Text="—" Foreground="#F2F5F2" TextWrapping="Wrap" MaxLines="2"/>
                                     <TextBlock x:Name="txtDashboardInfo" Text="—" Foreground="#8A938C" TextWrapping="Wrap" MaxLines="3"/>
                                 </StackPanel>
-                                <Border Grid.Column="1" x:Name="powerRing" BorderBrush="#FF3B5C" BorderThickness="5" Width="122" Height="122" CornerRadius="61" Padding="8" Margin="12,0,0,0">
-                                    <Button x:Name="btnDashboardPower" Content="⏻" FontSize="45" Background="#101410" Foreground="#FF3B5C" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="54" ToolTip.Tip="فعال یا غیرفعال کردن مسیر سیستم"/>
+                                <Border Grid.Column="1" x:Name="powerRing" BorderBrush="#FF3B5C" BorderThickness="5" Width="128" Height="128" CornerRadius="64" Padding="8" Margin="12,0,0,0">
+                                    <Button x:Name="btnDashboardPower" Content="⏻" FontSize="45" Background="#101410" Foreground="#FF3B5C" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="54" AutomationProperties.Name="اتصال یا قطع اتصال" ToolTip.Tip="فعال یا غیرفعال کردن مسیر سیستم"/>
                                 </Border>
                             </Grid>
+                        </Border>
+                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="دسترسی سریع" Foreground="#2FE39B" FontSize="14"/>
+                                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                                    <Button x:Name="btnDashboardServers" Content="فهرست سرورها" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="0,0,4,4"/>
+                                    <Button x:Name="btnDashboardRouting" Grid.Column="1" Content="دسترسی برنامه‌ها و سایت‌ها" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="4,0,0,4"/>
+                                    <Button x:Name="btnDashboardSecurity" Grid.Row="1" Content="امنیت و حریم خصوصی" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="0,4,4,0"/>
+                                    <Button x:Name="btnDashboardProvider" Grid.Row="1" Grid.Column="1" Content="سرویس رایگان معتبر" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="4,4,0,0"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
+                            <Expander x:Name="dashboardSecurity" Header="مرکز امنیت و حریم خصوصی" Foreground="#F2F5F2" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Foreground="#8A938C" TextWrapping="Wrap" Text="دریافت اشتراک با HTTPS و بدون پروکسی انجام می‌شود. اطلاعات محرمانه در گزارش‌های جدید تا حد امکان پنهان می‌شوند." />
+                                    <TextBlock Foreground="#F2F5F2" TextWrapping="Wrap" Text="سرورهای عمومی قابل اعتماد فرض نمی‌شوند. پروکسی سیستم همه برنامه‌ها را الزاماً پوشش نمی‌دهد. جلوگیری از نشت IP و DNS و قطع خودکار اینترنت هنوز تأیید نشده است." />
+                                </StackPanel>
+                            </Expander>
                         </Border>
                         <Grid ColumnDefinitions="*,*">
                             <Border Background="#101410" CornerRadius="28" BorderBrush="#25352C" BorderThickness="1" Padding="18" Margin="0,0,5,0">
@@ -256,10 +267,6 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
-                        <Grid ColumnDefinitions="*,*">
-                            <Button x:Name="btnDashboardServers" Content="فهرست سرورها" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="#23281F" Foreground="#F2F5F2" Margin="0,0,5,0"/>
-                            <Button x:Name="btnDashboardRouting" Grid.Column="1" Content="دسترسی برنامه‌ها و سایت‌ها" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Background="#23281F" Foreground="#F2F5F2" Margin="5,0,0,0"/>
-                        </Grid>
                         <CheckBox x:Name="chkDashboardTun" Content="حالت TUN (همه ترافیک دستگاه؛ نیازمند مجوز مدیر)" Foreground="#F2F5F2" />
                         <TextBlock Text="وضعیت مسیر با موفقیت اتصال به اینترنت یکسان نیست؛ نتیجه آزمون سرور را بررسی کنید." Foreground="#8A938C" TextWrapping="Wrap" FontSize="11"/>
                     </StackPanel>
