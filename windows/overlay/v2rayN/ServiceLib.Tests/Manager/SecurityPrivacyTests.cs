@@ -27,4 +27,23 @@ public class SecurityPrivacyTests
     {
         Assert.DoesNotContain(secret, Logging.Redact(input));
     }
+    [Fact]
+    public void PublicProfilesRejectPlaintextAndInsecureTls()
+    {
+        var p = new ServiceLib.Models.Entities.ProfileItem {
+            ConfigType = ServiceLib.Enums.EConfigType.VLESS,
+            StreamSecurity = "none"
+        };
+        Assert.False(AutoModeService.IsPublicProfileSecure(p));
+        p.StreamSecurity = "tls";
+        Assert.True(AutoModeService.IsPublicProfileSecure(p));
+        p.AllowInsecure = "true";
+        Assert.False(AutoModeService.IsPublicProfileSecure(p));
+        p.AllowInsecure = "";
+        p.ConfigType = ServiceLib.Enums.EConfigType.SOCKS;
+        Assert.False(AutoModeService.IsPublicProfileSecure(p));
+        p.ConfigType = ServiceLib.Enums.EConfigType.VLESS;
+        p.Cert = "untrusted certificate";
+        Assert.False(AutoModeService.IsPublicProfileSecure(p));
+    }
 }
