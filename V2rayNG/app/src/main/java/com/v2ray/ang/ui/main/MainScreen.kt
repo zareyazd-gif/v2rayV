@@ -70,6 +70,14 @@ fun MainScreen(
     onNavigate: (MainDestination) -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    val sourceState by sourcesViewModel.state.collectAsStateWithLifecycle()
+    val activeSource by produceState<String?>(null, uiState.dashboard.connected) {
+        if (!uiState.dashboard.connected) return@produceState
+        while (true) {
+            value = withContext(Dispatchers.IO) { MmkvManager.decodeSettingsString("automode_active_source_v1") }
+            delay(1000)
+        }
+    }
     val rootScope = rememberCoroutineScope()
     val rootDrawerState = rememberDrawerState(DrawerValue.Closed)
 
@@ -119,6 +127,9 @@ fun MainScreen(
         } else {
             DashboardScreen(
                 state = uiState.dashboard,
+                sourceMode = sourceState.sourceMode,
+                activeSource = activeSource.takeIf { uiState.dashboard.connected },
+                onSourceMode = { sourcesViewModel.setSourceMode(it) },
                 autoModeRunning = uiState.autoMode.running,
                 autoModeMessage = uiState.autoMode.message,
                 autoModeRemaining = formatRemaining(uiState.autoMode.remainingMillis),
@@ -343,6 +354,7 @@ private fun ServerListScreen(
                     ).forEach { (mode, label) ->
                         FilterChip(
                             selected = sourceState.sourceMode == mode,
+                            enabled = !uiState.autoMode.running,
                             onClick = { sourcesViewModel.setSourceMode(mode) },
                             label = { Text(stringResource(label)) },
                         )

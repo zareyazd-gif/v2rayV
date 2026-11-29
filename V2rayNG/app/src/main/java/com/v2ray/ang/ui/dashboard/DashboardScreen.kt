@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.automode.AutoModeSourceMode
 
 
 /**
@@ -42,6 +43,9 @@ import com.v2ray.ang.R
 @Composable
 fun DashboardScreen(
     state: DashboardState,
+    sourceMode: AutoModeSourceMode,
+    activeSource: String?,
+    onSourceMode: (AutoModeSourceMode) -> Unit,
     autoModeRunning: Boolean,
     autoModeMessage: String,
     autoModeRemaining: String,
@@ -114,6 +118,40 @@ fun DashboardScreen(
                 // header was carrying someone else's marketing. Nothing on this screen
                 // depended on it: the flag on THROUGH VPN already says where the traffic
                 // leaves, and the reserve position is on the Auto Mode card.
+            }
+
+            SecuroCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecuroLabel(text = stringResource(R.string.dashboard_source_choice), color = Securo.TextSecondary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            AutoModeSourceMode.PERSONAL to R.string.automode_source_personal,
+                            AutoModeSourceMode.PUBLIC to R.string.automode_source_public,
+                        ).forEach { (mode, label) ->
+                            SecuroPillButton(
+                                text = (if (sourceMode == mode) "✓ " else "") + stringResource(label),
+                                onClick = { onSourceMode(mode) },
+                                modifier = Modifier.weight(1f),
+                                accent = if (mode == sourceMode) Securo.Green else Securo.TextSecondary,
+                                enabled = !autoModeRunning,
+                            )
+                        }
+                    }
+                    val activeLabel = when {
+                        !state.connected -> R.string.dashboard_source_disconnected
+                        activeSource == "PERSONAL" -> R.string.automode_source_personal
+                        activeSource == "PUBLIC" -> R.string.automode_source_public
+                        else -> R.string.dashboard_source_unknown
+                    }
+                    Text(
+                        text = stringResource(R.string.dashboard_source_active, stringResource(activeLabel)),
+                        color = if (state.connected && activeSource in listOf("PERSONAL", "PUBLIC")) Securo.Green else Securo.TextSecondary,
+                        style = Securo.Unit,
+                    )
+                    TextButton(onClick = onAutoModeSettings) {
+                        Text(stringResource(R.string.dashboard_source_edit), color = Securo.TextSecondary)
+                    }
+                }
             }
 
             StatusCard(

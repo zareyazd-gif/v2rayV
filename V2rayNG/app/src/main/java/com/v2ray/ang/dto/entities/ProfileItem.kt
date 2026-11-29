@@ -73,6 +73,7 @@ data class ProfileItem(
     var proxyChainProfiles: String? = null,
 
     var browserDialerMode: String? = null,
+    var autoModeOrigin: String? = null,
 ) {
 
     companion object {
@@ -107,6 +108,7 @@ data class ProfileItem(
             subscriptionId = "",
             addedTime = 0L,
             remarks = "",
-            description = null
+            description = null,
+            autoModeOrigin = null
         )
 }

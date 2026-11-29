@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_source_choice">Source for next connection</string>
+    <string name="dashboard_source_disconnected">Not connected</string>
+    <string name="dashboard_source_unknown">Unknown (older server)</string>
+    <string name="dashboard_source_active">Current connection: %1$s</string>
+    <string name="dashboard_source_edit">Edit personal subscription links</string>
+</resources>

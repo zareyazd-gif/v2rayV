@@ -1265,6 +1265,7 @@ class AutoModeEngine(
             val country = winner.exitCountry ?: CountryHint.fromRemark(winner.profile.remarks)
             val profile = winner.profile.copy(
                 subscriptionId = TOP_GROUP_ID,
+                autoModeOrigin = if (keepPersonalNames) "PERSONAL" else "PUBLIC",
                 remarks = if (keepPersonalNames && winner.profile.remarks.isNotBlank() &&
                     !winner.profile.remarks.startsWith("#"))
                     "${winner.profile.remarks.substringBefore(" · #").take(60)} · ${label(index, winner, country)}"

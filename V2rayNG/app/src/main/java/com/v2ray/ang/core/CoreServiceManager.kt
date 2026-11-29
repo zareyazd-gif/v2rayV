@@ -205,10 +205,17 @@ object CoreServiceManager {
             else -> {}
         }
 
+        runningGuid = guid
+        val source = when {
+            config.subscriptionId == com.v2ray.ang.automode.AutoModeEngine.TOP_GROUP_ID ->
+                config.autoModeOrigin?.takeIf { it == "PERSONAL" || it == "PUBLIC" } ?: "UNKNOWN"
+            config.subscriptionId.startsWith("automode-pool-") -> "UNKNOWN"
+            else -> "PERSONAL"
+        }
+        MmkvManager.encodeSettings("automode_active_source_v1", source)
         if (!isReload) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
         }
-        runningGuid = guid
         NotificationManager.clearPaused(service)
         NotificationManager.startSpeedNotification()
         SmartSwitchController.startMonitoring(service)
@@ -225,6 +232,7 @@ object CoreServiceManager {
 
         SmartSwitchController.stopMonitoring()
         runningGuid = null
+        MmkvManager.encodeSettings("automode_active_source_v1", "")
         networkMonitor?.unregister()
         networkMonitor = null
         currentVpnInterface = null
