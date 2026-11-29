@@ -1,0 +1,2 @@
+# Security hardening
+Subscription requests use HTTPS, direct connections, same-origin redirects, system TLS validation, no cookies and bounded downloads. Online conversion and WebDAV actions are disabled. Local backup remains. Log URL/secret redaction does not erase old logs. The core package is checked against the upstream release SHA-256 by CI. No runtime traffic inspection, full dependency audit or independent proof of binary safety has been performed. Public VPN endpoints remain untrusted.

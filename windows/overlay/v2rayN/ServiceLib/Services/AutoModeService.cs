@@ -328,8 +328,7 @@ public class AutoModeService
             await gate.WaitAsync();
             try
             {
-                var downloader = new DownloadService();
-                var text = await downloader.TryDownloadString(Utils.GetPunycode(source.Url), false, string.Empty);
+                var text = await PrivateSubscriptionDownload.GetAsync(Utils.GetPunycode(source.Url), null);
                 results[source] = text.IsNullOrEmpty()
                     ? new FetchResult(string.Empty, null, true)
                     : new FetchResult(text!, Utils.GetMd5(text!), false);
