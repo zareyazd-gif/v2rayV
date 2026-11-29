@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.MmkvManager
 
-data class LayoutEntry(val id: String, val labelRes: Int, val content: @Composable () -> Unit, val customLabel: String? = null)
+data class LayoutEntry(val id: String, val labelRes: Int, val customLabel: String? = null, val content: @Composable () -> Unit)
 
 /** Display-only order: preference values and operational data are never moved. */
 @Composable
