@@ -279,6 +279,9 @@ fun SettingsScreen(
                 )
                 if (vpnSettingsExpanded) {
                     EditableMenuLayout("settings_title_vpn_settings_layout_v1", listOf(
+                    LayoutEntry("security_center_title", R.string.security_center_title) {
+                        SecurityCenterSettings()
+                    },
                     LayoutEntry("split_tunnel_title", R.string.split_tunnel_title) {
                         SplitTunnelSettings()
                     },
