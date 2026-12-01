@@ -122,6 +122,7 @@
                 </DataGrid>
             </TabItem>
             <TabItem Header="مدیریت دسترسی سایت‌ها">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="12" Spacing="10" FlowDirection="RightToLeft">
                     <TextBlock Text="انتخاب نوع دسترسی" />
                     <ComboBox x:Name="cmbWebsiteMode" SelectedIndex="0">
@@ -137,6 +138,7 @@
                     <TextBlock x:Name="txtWebsiteStatus" TextWrapping="Wrap" />
                     <TextBlock Text="برای بازگشت به حالت قبلی، در زبانه فهرست قوانین مسیر قبلی را انتخاب و فعال کنید. سپس دوباره متصل شوید." TextWrapping="Wrap" />
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>
