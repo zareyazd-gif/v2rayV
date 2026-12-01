@@ -128,8 +128,11 @@
                         <ComboBoxItem Content="فقط سایت‌های انتخابی با فیلترشکن" />
                         <ComboBoxItem Content="همه به‌جز سایت‌های انتخابی با فیلترشکن" />
                     </ComboBox>
-                    <TextBlock Text="هر خط یک آدرس یا دامنه. دامنه و زیردامنه‌ها لحاظ می‌شوند، نه مسیر صفحات. برای پوشش برنامه‌ها از TUN استفاده کنید." TextWrapping="Wrap" />
+                    <TextBlock Text="هر خط یک آدرس یا دامنه. آدرس کامل پذیرفته می‌شود؛ دامنه و زیردامنه‌ها لحاظ می‌شوند. در حالت فقط سایت‌های انتخابی، دامنه‌های وابسته شناخته‌شده نیز از تونل عبور می‌کنند. در حالت استثنا، دامنه‌های دیگر را صریح وارد کنید." TextWrapping="Wrap" />
                     <TextBox x:Name="txtWebsiteList" AcceptsReturn="True" Height="155" FlowDirection="LeftToRight" Watermark="example.com" TextWrapping="Wrap" />
+                    <TextBlock Text="پیش‌نمایش مسیر انتخابی (دامنه و زیردامنه‌ها)" FontWeight="SemiBold" />
+                    <TextBox x:Name="txtWebsitePreview" IsReadOnly="True" Height="100" AcceptsReturn="True" FlowDirection="LeftToRight" TextWrapping="Wrap" />
+                    <TextBlock Text="وابستگی‌های ناشناخته باید دستی اضافه شوند. سرویس‌های مشترک ممکن است متعلق به چند سایت باشند." TextWrapping="Wrap" />
                     <Button x:Name="btnApplyWebsiteAccess" Content="ذخیره و انتخاب مسیر سایت‌ها" />
                     <TextBlock x:Name="txtWebsiteStatus" TextWrapping="Wrap" />
                     <TextBlock Text="برای بازگشت به حالت قبلی، در زبانه فهرست قوانین مسیر قبلی را انتخاب و فعال کنید. سپس دوباره متصل شوید." TextWrapping="Wrap" />

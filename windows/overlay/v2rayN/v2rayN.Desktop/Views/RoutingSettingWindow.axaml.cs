@@ -12,6 +12,9 @@ public partial class RoutingSettingWindow : WindowBase<RoutingSettingViewModel>
         Loaded += Window_Loaded;
         cmbWebsiteMode.SelectionChanged += async (_, _) => await LoadWebsiteList();
         btnApplyWebsiteAccess.Click += async (_, _) => await ApplyWebsiteAccess();
+        txtWebsiteList.TextChanged += (_, _) => UpdateWebsitePreview();
+        cmbWebsiteMode.SelectionChanged += (_, _) => UpdateWebsitePreview();
+        UpdateWebsitePreview();
         Closing += RoutingSettingWindow_Closing;
         KeyDown += RoutingSettingWindow_KeyDown;
         lstRoutings.SelectionChanged += lstRoutings_SelectionChanged;
@@ -131,6 +134,18 @@ public partial class RoutingSettingWindow : WindowBase<RoutingSettingViewModel>
         var selected = cmbWebsiteMode.SelectedIndex;
         var value = await ViewModel.LoadWebsiteList(selected == 0);
         if (selected == cmbWebsiteMode.SelectedIndex) txtWebsiteList.Text = value;
+    }
+
+    private void UpdateWebsitePreview()
+    {
+        var hosts = ServiceLib.Models.Dto.WebsiteAccessPolicy.Parse(txtWebsiteList.Text);
+        if (hosts == null)
+        {
+            txtWebsitePreview.Text = "";
+            return;
+        }
+        var deps = ServiceLib.Models.Dto.WebsiteAccessPolicy.Dependencies(hosts, cmbWebsiteMode.SelectedIndex == 0);
+        txtWebsitePreview.Text = string.Join(Environment.NewLine, hosts.Concat(deps).Distinct(StringComparer.OrdinalIgnoreCase));
     }
 
     private async Task ApplyWebsiteAccess()

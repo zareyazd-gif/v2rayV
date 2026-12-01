@@ -24,4 +24,29 @@ public class WebsiteAccessTests
         Assert.Equal(rest, rules[1].OutboundTag);
         Assert.Equal("tcp,udp", rules[1].Network);
     }
+    [Fact]
+    public void FullInstagramUrlExpandsKnownDependenciesOnlyForProxy()
+    {
+        var hosts = WebsiteAccessPolicy.Parse("https://www.instagram.com/talashams1/?hl=fa")!;
+        Assert.Equal("instagram.com", Assert.Single(hosts));
+        var rules = WebsiteAccessPolicy.Build(hosts, true);
+        Assert.Equal(3, rules.Count);
+        Assert.Contains("domain:cdninstagram.com", rules[1].Domain!);
+        Assert.Contains("domain:fbcdn.net", rules[1].Domain!);
+        Assert.Contains("domain:facebook.net", rules[1].Domain!);
+        Assert.All(rules.Take(2), rule => Assert.Equal("proxy", rule.OutboundTag));
+        Assert.Equal("direct", rules[2].OutboundTag);
+        Assert.Empty(WebsiteAccessPolicy.Dependencies(hosts, false));
+        Assert.Equal(2, WebsiteAccessPolicy.Build(hosts, false).Count);
+    }
+
+    [Fact]
+    public void UnrelatedAndLookalikeDomainsAreNotExpanded()
+    {
+        Assert.Empty(WebsiteAccessPolicy.Dependencies(["instagram.com.evil.example"], true));
+        Assert.Empty(WebsiteAccessPolicy.Dependencies(["notinstagram.com"], true));
+        Assert.Empty(WebsiteAccessPolicy.Dependencies(["example.org"], true));
+        Assert.Contains("googlevideo.com", WebsiteAccessPolicy.Dependencies(["www.youtube.com"], true));
+        Assert.DoesNotContain("instagram.com", WebsiteAccessPolicy.Dependencies(["facebook.com"], true));
+    }
 }
