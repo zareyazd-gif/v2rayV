@@ -481,8 +481,10 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         {
             var store = await AutoModeSourceManager.Instance.GetStore();
             var usePublic = store.UsePublicSources;
-            btnPersonalMode.Background = Avalonia.Media.Brush.Parse(usePublic ? "#23281F" : "#1A7A55");
-            btnPublicMode.Background = Avalonia.Media.Brush.Parse(usePublic ? "#1A7A55" : "#23281F");
+            btnPersonalMode.Background = Avalonia.Media.Brush.Parse(usePublic ? "#283A33" : "#176B4B");
+            btnPublicMode.Background = Avalonia.Media.Brush.Parse(usePublic ? "#176B4B" : "#283A33");
+            btnPersonalMode.Content = usePublic ? "شخصی" : "✓ شخصی";
+            btnPublicMode.Content = usePublic ? "✓ عمومی" : "عمومی";
             txtSourceMode.Text = usePublic ? "منابع عمومی — جدا از اشتراک‌های شخصی" : "منابع شخصی — پیش‌فرض";
         }
         catch { txtSourceMode.Text = "خواندن حالت منابع ناموفق بود"; }
@@ -509,14 +511,16 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         var scanning = !ViewModel.BlAutoModeEnabled;
         var routed = vm.EnableTun || vm.BlSystemProxySet || vm.BlSystemProxyPac;
         if (routed) _routeEnabledSince ??= DateTime.UtcNow; else _routeEnabledSince = null;
-        var color = routed ? "#2FE39B" : scanning ? "#7C5CFF" : "#FF3B5C";
+        var color = routed ? "#4CE6A7" : scanning ? "#B9A5FF" : "#FF7085";
         var brush = Avalonia.Media.Brush.Parse(color);
         txtDashboardStatus.Foreground = brush;
         powerRing.BorderBrush = brush;
         btnDashboardPower.Foreground = brush;
-        txtDashboardStatus.Text = routed ? (vm.EnableTun ? "مسیر TUN فعال" : "پراکسی سیستم فعال") : scanning ? "در حال آزمایش سرورها" : "مسیر سیستم غیرفعال";
+        btnDashboardPower.Background = Avalonia.Media.Brush.Parse(routed ? "#183E2E" : "#301F28");
+        btnDashboardPower.Content = routed ? "قطع اتصال" : "اتصال";
+        txtDashboardStatus.Text = routed ? (vm.EnableTun ? "مسیر TUN فعال" : "پراکسی سیستم فعال") : scanning ? "در حال آزمایش سرورها" : "قطع — برای اتصال دکمه را بزنید";
         txtDashboardElapsed.Text = _routeEnabledSince.HasValue ? (DateTime.UtcNow - _routeEnabledSince.Value).ToString(@"hh\:mm\:ss") : "00:00:00";
-        txtDashboardServer.Text = vm.RunningServerDisplay ?? "—";
+        txtDashboardServer.Text = string.IsNullOrWhiteSpace(vm.RunningServerDisplay) ? "سروری انتخاب نشده" : vm.RunningServerDisplay;
         txtDashboardInfo.Text = vm.RunningInfoDisplay ?? "—";
         txtDashboardDownload.Text = routed ? vm.DashboardDownload : "—";
         txtDashboardUpload.Text = routed ? vm.DashboardUpload : "—";

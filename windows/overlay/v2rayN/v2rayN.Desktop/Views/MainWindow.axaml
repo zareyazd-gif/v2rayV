@@ -8,7 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:resx="clr-namespace:ServiceLib.Resx;assembly=ServiceLib"
     xmlns:vms="clr-namespace:ServiceLib.ViewModels;assembly=ServiceLib"
-    Title="اتصال هوشمند"
+    Title="اتصال هوشمند" RequestedThemeVariant="Dark"
     Width="760"
     Height="820"
     MinWidth="480"
@@ -25,7 +25,7 @@
                 <ContentControl x:Name="conTheme" DockPanel.Dock="Right" />
                 <Menu Margin="{StaticResource Margin4}">
                     <MenuItem x:Name="menuMobileHome" Header="بازگشت به خانه" />
-                    <MenuItem Header="{x:Static resx:ResUI.menuServers}">
+                    <MenuItem Header="سرورها">
                         <MenuItem
                             x:Name="menuAddServerViaClipboard"
                             Header="{x:Static resx:ResUI.menuAddServerViaClipboard}"
@@ -53,7 +53,7 @@
                         <MenuItem x:Name="menuAddNaiveServer" Header="{x:Static resx:ResUI.menuAddNaiveServer}" />
                     </MenuItem>
 
-                    <MenuItem Header="{x:Static resx:ResUI.menuSubscription}">
+                    <MenuItem Header="اشتراک‌ها">
                         <MenuItem x:Name="menuSubSetting" Header="{x:Static resx:ResUI.menuSubSetting}" />
                         <Separator />
                         <MenuItem x:Name="menuSubUpdate" Header="{x:Static resx:ResUI.menuSubUpdate}" />
@@ -62,7 +62,7 @@
                         <MenuItem x:Name="menuSubGroupUpdateViaProxy" Header="{x:Static resx:ResUI.menuSubGroupUpdateViaProxy}" />
                     </MenuItem>
 
-                    <MenuItem Header="{x:Static resx:ResUI.menuSetting}">
+                    <MenuItem Header="تنظیمات">
                         <MenuItem x:Name="menuOptionSetting" Header="{x:Static resx:ResUI.menuOptionSetting}" />
                         <MenuItem x:Name="menuRoutingSetting" Header="{x:Static resx:ResUI.menuRoutingSetting}" />
                         <MenuItem x:Name="menuDNSSetting" Header="{x:Static resx:ResUI.menuDNSSetting}" />
@@ -91,16 +91,16 @@
                         <MenuItem x:Name="menuOpenTheFileLocation" Header="{x:Static resx:ResUI.menuOpenTheFileLocation}" />
                     </MenuItem>
 
-                    <MenuItem x:Name="menuHelp" Header="{x:Static resx:ResUI.menuHelp}">
+                    <MenuItem x:Name="menuHelp" Header="راهنما">
                         <MenuItem x:Name="menuCheckUpdate" Header="{x:Static resx:ResUI.menuCheckUpdate}" />
                         <Separator />
                     </MenuItem>
 
-                    <MenuItem x:Name="menuReload" Header="{x:Static resx:ResUI.menuReload}" />
+                    <MenuItem x:Name="menuReload" Header="بارگذاری مجدد" />
 
-                    <MenuItem x:Name="menuPromotion" Header="{x:Static resx:ResUI.menuPromotion}" />
+                    <MenuItem x:Name="menuPromotion" Header="معرفی" />
 
-                    <MenuItem x:Name="menuClose" Header="{x:Static resx:ResUI.menuExit}" />
+                    <MenuItem x:Name="menuClose" Header="خروج" />
                 </Menu>
 
                 <Button
@@ -171,104 +171,127 @@
                 </Grid>
                 <Grid x:Name="gridMain2" IsVisible="False">
                     <TabControl x:Name="tabMain2" TabStripPlacement="Left">
-                        <TabItem x:Name="tabProfiles2" Header="{x:Static resx:ResUI.menuServers}" />
+                        <TabItem x:Name="tabProfiles2" Header="سرورها" />
                         <TabItem x:Name="tabMsgView2" Header="{x:Static resx:ResUI.MsgInformationTitle}" />
                         <TabItem x:Name="tabClashProxies2" Header="{x:Static resx:ResUI.TbProxies}" />
                         <TabItem x:Name="tabClashConnections2" Header="{x:Static resx:ResUI.TbConnections}" />
                     </TabControl>
                 </Grid>
                 </Grid>
-                <ScrollViewer x:Name="mobileDashboard" Background="#050705" VerticalScrollBarVisibility="Auto">
-                    <StackPanel MaxWidth="700" Margin="20" Spacing="12" FlowDirection="RightToLeft">
+                <ScrollViewer x:Name="mobileDashboard" Background="#0B1412" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer.Resources>
+                        <ControlTheme x:Key="DashboardButtonTheme" TargetType="Button">
+                            <Setter Property="Background" Value="#233B33" />
+                            <Setter Property="Foreground" Value="#F3FFF9" />
+                            <Setter Property="Padding" Value="12,9" />
+                            <Setter Property="MinHeight" Value="40" />
+                            <Setter Property="CornerRadius" Value="16" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="Template">
+                                <ControlTemplate>
+                                    <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Foreground="{TemplateBinding Foreground}" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter>
+                            <Style Selector="^:pointerover"><Setter Property="Opacity" Value="0.88" /></Style>
+                            <Style Selector="^:pressed"><Setter Property="Opacity" Value="0.70" /></Style>
+                            <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.50" /></Style>
+                            <Style Selector="^:focus-visible"><Setter Property="BorderBrush" Value="#9DEBC7" /><Setter Property="BorderThickness" Value="2" /></Style>
+                        </ControlTheme>
+                    </ScrollViewer.Resources>
+                    <StackPanel MaxWidth="700" Margin="16" Spacing="9" FlowDirection="RightToLeft">
                         <Grid ColumnDefinitions="Auto,*,Auto">
-                            <Button x:Name="btnOpenAdvanced" Content="☰" Background="#101410" Foreground="#F2F5F2" FontSize="22" />
+                            <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnOpenAdvanced" Content="☰" Background="#14211D" Foreground="#F2F5F2" FontSize="22" />
                             <TextBlock Grid.Column="1" Text="اتصال هوشمند" Foreground="#F2F5F2" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0" />
-                            <Button x:Name="btnDashboardSettings" Grid.Column="2" Content="⚙" Background="#101410" Foreground="#F2F5F2" FontSize="20" />
+                            <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardSettings" Grid.Column="2" Content="⚙" Background="#14211D" Foreground="#F2F5F2" FontSize="20" />
                         </Grid>
-                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
+                        <Border Background="#14211D" BorderBrush="#304A40" BorderThickness="1" CornerRadius="20" Padding="16">
                             <StackPanel Spacing="10">
-                                <TextBlock Text="منابع سرورها" Foreground="#8A938C" FontSize="12" />
+                                <TextBlock Text="منابع سرورها" Foreground="#B0C4BA" FontSize="12" />
                                 <Grid ColumnDefinitions="*,*">
-                                    <Button x:Name="btnPersonalMode" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="شخصی" Foreground="#F2F5F2" Background="#1A7A55" Margin="0,0,4,0"/>
-                                    <Button x:Name="btnPublicMode" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="عمومی" Foreground="#F2F5F2" Background="#23281F" Margin="4,0,0,0"/>
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnPersonalMode" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="شخصی" Foreground="#F2F5F2" Background="#176B4B" Margin="0,0,4,0"/>
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnPublicMode" Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="عمومی" Foreground="#F2F5F2" Background="#283A33" Margin="4,0,0,0"/>
                                 </Grid>
-                                <TextBlock x:Name="txtSourceMode" Foreground="#8A938C" Text="در حال خواندن تنظیمات" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="txtSourceMode" Foreground="#B0C4BA" Text="در حال خواندن تنظیمات" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <Border x:Name="dashboardStatusCard" Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="20">
+                        <Border x:Name="dashboardStatusCard" Background="#14211D" BorderBrush="#304A40" BorderThickness="1" CornerRadius="20" Padding="20">
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Spacing="9" VerticalAlignment="Center">
-                                    <TextBlock x:Name="txtDashboardStatus" Text="وضعیت مسیر" Foreground="#FF3B5C" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="txtDashboardStatus" Text="وضعیت اتصال" Foreground="#FF3B5C" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="txtDashboardElapsed" Text="—" Foreground="#F2F5F2" FontSize="32" FontWeight="Bold" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
                                     <TextBlock x:Name="txtDashboardServer" Text="—" Foreground="#F2F5F2" TextWrapping="Wrap" MaxLines="2"/>
-                                    <TextBlock x:Name="txtDashboardInfo" Text="—" Foreground="#8A938C" TextWrapping="Wrap" MaxLines="3"/>
+                                    <TextBlock x:Name="txtDashboardInfo" Text="—" Foreground="#B0C4BA" TextWrapping="Wrap" MaxLines="3"/>
                                 </StackPanel>
-                                <Border Grid.Column="1" x:Name="powerRing" BorderBrush="#FF3B5C" BorderThickness="5" Width="128" Height="128" CornerRadius="64" Padding="8" Margin="12,0,0,0">
-                                    <Button x:Name="btnDashboardPower" Content="⏻" FontSize="45" Background="#101410" Foreground="#FF3B5C" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="54" AutomationProperties.Name="اتصال یا قطع اتصال" ToolTip.Tip="فعال یا غیرفعال کردن مسیر سیستم"/>
+                                <Border Grid.Column="1" x:Name="powerRing" BorderBrush="#FF3B5C" BorderThickness="5" Width="116" Height="116" CornerRadius="58" Padding="6" Margin="12,0,0,0">
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardPower" Content="اتصال" FontSize="17" FontWeight="Bold" Background="#14211D" Foreground="#FF3B5C" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="54" AutomationProperties.Name="اتصال یا قطع اتصال" ToolTip.Tip="فعال یا غیرفعال کردن مسیر سیستم"/>
                                 </Border>
                             </Grid>
                         </Border>
-                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
+                        <Border Background="#14211D" BorderBrush="#304A40" BorderThickness="1" CornerRadius="20" Padding="16">
                             <StackPanel Spacing="8">
                                 <TextBlock Text="دسترسی سریع" Foreground="#2FE39B" FontSize="14"/>
                                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
-                                    <Button x:Name="btnDashboardServers" Content="فهرست سرورها" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="0,0,4,4"/>
-                                    <Button x:Name="btnDashboardRouting" Grid.Column="1" Content="دسترسی برنامه‌ها و سایت‌ها" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="4,0,0,4"/>
-                                    <Button x:Name="btnDashboardSecurity" Grid.Row="1" Content="امنیت و حریم خصوصی" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="0,4,4,0"/>
-                                    <Button x:Name="btnDashboardProvider" Grid.Row="1" Grid.Column="1" Content="سرویس رایگان معتبر" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#164733" Foreground="#E7FFF2" Margin="4,4,0,0"/>
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardServers" Content="فهرست سرورها" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#245343" Foreground="#E7FFF2" Margin="0,0,4,4"/>
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardRouting" Grid.Column="1" Content="دسترسی برنامه‌ها و سایت‌ها" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#245343" Foreground="#E7FFF2" Margin="4,0,0,4"/>
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardSecurity" Grid.Row="1" Content="امنیت و حریم خصوصی" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#245343" Foreground="#E7FFF2" Margin="0,4,4,0"/>
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardProvider" Grid.Row="1" Grid.Column="1" Content="سرویس رایگان معتبر" MinHeight="44" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" CornerRadius="22" Background="#245343" Foreground="#E7FFF2" Margin="4,4,0,0"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
-                        <Border Background="#101410" BorderBrush="#25352C" BorderThickness="1" CornerRadius="28" Padding="16">
-                            <Expander x:Name="dashboardSecurity" Header="مرکز امنیت و حریم خصوصی" Foreground="#F2F5F2" HorizontalAlignment="Stretch">
-                                <StackPanel Spacing="8">
-                                    <TextBlock Foreground="#8A938C" TextWrapping="Wrap" Text="دریافت اشتراک با HTTPS و بدون پروکسی انجام می‌شود. اطلاعات محرمانه در گزارش‌های جدید تا حد امکان پنهان می‌شوند." />
-                                    <TextBlock Foreground="#F2F5F2" TextWrapping="Wrap" Text="سرورهای عمومی قابل اعتماد فرض نمی‌شوند. پروکسی سیستم همه برنامه‌ها را الزاماً پوشش نمی‌دهد. جلوگیری از نشت IP و DNS و قطع خودکار اینترنت هنوز تأیید نشده است." />
-                                </StackPanel>
-                            </Expander>
-                        </Border>
                         <Grid ColumnDefinitions="*,*">
-                            <Border Background="#101410" CornerRadius="28" BorderBrush="#25352C" BorderThickness="1" Padding="18" Margin="0,0,5,0">
+                            <Border Background="#14211D" CornerRadius="20" BorderBrush="#304A40" BorderThickness="1" Padding="18" Margin="0,0,5,0">
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="↓ دانلود" Foreground="#2FE39B" FontSize="14"/>
                                     <TextBlock x:Name="txtDashboardDownload" Text="—" FontSize="28" FontWeight="Bold" Foreground="#F2F5F2" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
-                                    <TextBlock Text="MB/s" Foreground="#8A938C" FontSize="12"/>
+                                    <TextBlock Text="MB/s" Foreground="#B0C4BA" FontSize="12"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Background="#101410" CornerRadius="28" BorderBrush="#25352C" BorderThickness="1" Padding="18" Margin="5,0,0,0">
+                            <Border Grid.Column="1" Background="#14211D" CornerRadius="20" BorderBrush="#304A40" BorderThickness="1" Padding="18" Margin="5,0,0,0">
                                 <StackPanel Spacing="6">
-                                    <TextBlock Text="↑ آپلود" Foreground="#7C5CFF" FontSize="14"/>
+                                    <TextBlock Text="↑ آپلود" Foreground="#B9A5FF" FontSize="14"/>
                                     <TextBlock x:Name="txtDashboardUpload" Text="—" FontSize="28" FontWeight="Bold" Foreground="#F2F5F2" FlowDirection="LeftToRight" HorizontalAlignment="Right"/>
-                                    <TextBlock Text="MB/s" Foreground="#8A938C" FontSize="12"/>
+                                    <TextBlock Text="MB/s" Foreground="#B0C4BA" FontSize="12"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
                         <Grid ColumnDefinitions="*,*">
-                            <Border Background="#101410" CornerRadius="28" Padding="16" Margin="0,0,5,0">
+                            <Border Background="#14211D" CornerRadius="20" Padding="16" Margin="0,0,5,0">
                                 <StackPanel Spacing="6">
-                                    <TextBlock Text="مسیر مستقیم" Foreground="#7C5CFF"/>
+                                    <TextBlock Text="مسیر مستقیم" Foreground="#B9A5FF"/>
                                     <TextBlock x:Name="txtDashboardDirect" Text="—" Foreground="#F2F5F2" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Column="1" Background="#101410" CornerRadius="28" Padding="16" Margin="5,0,0,0">
+                            <Border Grid.Column="1" Background="#14211D" CornerRadius="20" Padding="16" Margin="5,0,0,0">
                                 <StackPanel Spacing="6">
                                     <TextBlock Text="مسیر فیلترشکن" Foreground="#2FE39B"/>
                                     <TextBlock x:Name="txtDashboardProxy" Text="—" Foreground="#F2F5F2" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
-                        <Border Background="#101410" CornerRadius="28" Padding="16">
+                        <Border Background="#14211D" CornerRadius="20" Padding="16">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="انتخاب هوشمند سرورها" Foreground="#2FE39B" FontSize="15"/>
-                                <TextBlock x:Name="txtDashboardScan" Text="آماده" Foreground="#8A938C" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="txtDashboardScan" Text="آماده" Foreground="#B0C4BA" TextWrapping="Wrap"/>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <Button x:Name="btnDashboardScan" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="آزمایش و انتخاب سرورها" Background="#1A7A55" Foreground="#F2F5F2" />
-                                    <Button x:Name="btnDashboardSources" Grid.Column="1" Content="⚙" Background="#23281F" Foreground="#F2F5F2" Margin="8,0,0,0" />
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardScan" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="آزمایش و انتخاب سرورها" Background="#176B4B" Foreground="#F2F5F2" />
+                                    <Button Theme="{StaticResource DashboardButtonTheme}" x:Name="btnDashboardSources" Grid.Column="1" Content="⚙" Background="#283A33" Foreground="#F2F5F2" Margin="8,0,0,0" />
                                 </Grid>
                             </StackPanel>
                         </Border>
-                        <CheckBox x:Name="chkDashboardTun" Content="حالت TUN (همه ترافیک دستگاه؛ نیازمند مجوز مدیر)" Foreground="#F2F5F2" />
-                        <TextBlock Text="وضعیت مسیر با موفقیت اتصال به اینترنت یکسان نیست؛ نتیجه آزمون سرور را بررسی کنید." Foreground="#8A938C" TextWrapping="Wrap" FontSize="11"/>
+                        <Border Background="#14211D" BorderBrush="#304A40" BorderThickness="1" CornerRadius="20" Padding="16">
+                            <Expander x:Name="dashboardSecurity" Foreground="#F2F5F2" HorizontalAlignment="Stretch">
+                                <Expander.Header><TextBlock Text="مرکز امنیت و حریم خصوصی" Foreground="#F2F5F2" FontWeight="SemiBold" /></Expander.Header>
+                                <StackPanel Spacing="8">
+                                    <TextBlock Foreground="#B0C4BA" TextWrapping="Wrap" Text="دریافت اشتراک با HTTPS و بدون پروکسی انجام می‌شود. اطلاعات محرمانه در گزارش‌های جدید تا حد امکان پنهان می‌شوند." />
+                                    <TextBlock Foreground="#F2F5F2" TextWrapping="Wrap" Text="سرورهای عمومی قابل اعتماد فرض نمی‌شوند. پروکسی سیستم همه برنامه‌ها را الزاماً پوشش نمی‌دهد. جلوگیری از نشت IP و DNS و قطع خودکار اینترنت هنوز تأیید نشده است." />
+                                </StackPanel>
+                            </Expander>
+                        </Border>
+                        <CheckBox x:Name="chkDashboardTun" Foreground="#F2F5F2"><TextBlock Text="حالت TUN (پوشش ترافیک دستگاه؛ نیازمند مجوز مدیر)" Foreground="#F2F5F2" TextWrapping="Wrap" /></CheckBox>
+                        <TextBlock Text="وضعیت مسیر با موفقیت اتصال به اینترنت یکسان نیست؛ نتیجه آزمون سرور را بررسی کنید." Foreground="#B0C4BA" TextWrapping="Wrap" FontSize="11"/>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
